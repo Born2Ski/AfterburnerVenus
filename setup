@@ -22,7 +22,13 @@ if [ "$scriptAction" == 'NONE' ]; then
     standardActionPrompt
 fi
 
+# The flow in the GX language (Settings > General > Language) if the package has it, English otherwise.
+# Same nodes in every language, so switching language later only renames them: run setup install again.
+guiLanguage=$(dbus -y com.victronenergy.settings /Settings/Gui/Language GetValue 2> /dev/null | sed -e "s/^value = //" -e "s/'//g")
 flowFile="$scriptDir/flows/afterburner.json"
+if [ -n "$guiLanguage" ] && [ -f "$scriptDir/flows/afterburner.$guiLanguage.json" ]; then
+    flowFile="$scriptDir/flows/afterburner.$guiLanguage.json"
+fi
 flowTool="$scriptDir/install-flow.js"
 nodeRed=/service/node-red-venus
 
@@ -72,6 +78,7 @@ if [ "$scriptAction" == 'INSTALL' ]; then
 fi
 
 if [ "$scriptAction" == 'INSTALL' ] && ! $installFailed ; then
+    logMessage "language ${guiLanguage:-unknown}: $(basename "$flowFile")"
     if ! applyFlow install ; then
         setInstallFailed $EXIT_ERROR "the Afterburner flow could not be installed (see /var/log/PackageManager)"
     fi

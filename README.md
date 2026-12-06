@@ -16,6 +16,11 @@ flows and never touches those.
 | **02. Heater status** | Heater Body (°C) · Fan (RPM) · Glow Plug power (W, current × voltage) while starting and stopping, **replaced by the cabin temperature while the heater runs** · Altitude. The whole card is **hidden while the heater is stopped or disconnected** |
 | 03. Heater details | Supply voltage, fuel use and pump, glow plug A and V, GPIO, analogue input, board temperature, humidity, pressure. **Not shown on the Switch pane**; the values are under Device List |
 
+**Language:** the cards follow the GX language (*Settings → General → Language*) when the package
+has it: **English** and **Dutch** (Nederlands) so far; error codes stay in English. The language is
+chosen at install and at every update; after changing the GX language, run
+`/data/AfterburnerVenus/setup install` once (or wait for the next update).
+
 If the heater is set to fixed-power mode on its own screen or app, a Heat Power slider (0–100 %)
 takes the place of Heat Target. Rows for sensors that are not fitted stay hidden.
 
@@ -101,5 +106,5 @@ from the Switch pane. The heater is not affected.
 |---|---|
 | `setup` | SetupHelper script: install, update, uninstall |
 | `install-flow.js` | Puts the Afterburner tab into Node-RED, or takes it out, leaving other flows alone |
-| `flows/afterburner.json` | The Node-RED flow |
+| `flows/afterburner.json`, `flows/afterburner.nl.json` | The Node-RED flow, in English and Dutch (same nodes) |
 | `version`, `gitHubInfo`, `firstCompatibleVersion`, `AUTO_INSTALL` | PackageManager's package files |
