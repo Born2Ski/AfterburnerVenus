@@ -270,7 +270,7 @@
   "switch_1_label": "",
   "switch_1_unit": "",
   "switch_1_step": 0.5,
-  "switch_1_customname": "02. Gewenste temperatuur",
+  "switch_1_customname": "02. Temp",
   "switch_1_group": "01. Verwarming",
   "switch_1_include_measurement": true,
   "switch_1_show_ui_input": 2,
