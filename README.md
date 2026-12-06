@@ -13,7 +13,7 @@ flows and never touches those.
 | Card | Rows |
 |---|---|
 | **01. Heating** | Diesel Heater (on/off) · Heat Target (setpoint slider, with the cabin temperature shown in the same row) · Heater Activity (run state, or the error while there is one, or *Offline*) · Frost Mode (on/off) |
-| **02. Heater status** | Heater Body (°C) · Fan (RPM) · Glow Plug power (W, current × voltage) · Altitude |
+| **02. Heater status** | Heater Body (°C) · Fan (RPM) · Glow Plug power (W, current × voltage) while starting and stopping, **replaced by the cabin temperature while the heater runs** · Altitude |
 | 03. Heater details | Supply voltage, fuel use and pump, glow plug A and V, GPIO, analogue input, board temperature, humidity, pressure. **Not shown on the Switch pane**; the values are under Device List |
 
 If the heater is set to fixed-power mode on its own screen or app, a Heat Power slider (0–100 %)
