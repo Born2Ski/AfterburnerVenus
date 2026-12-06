@@ -1,0 +1,88 @@
+#!/bin/bash
+#
+# SetupHelper setup script for AfterburnerVenus: controls for an Afterburner diesel heater
+# controller on the Venus OS Switch pane, as a Node-RED flow. PackageManager runs it to install,
+# update and uninstall, and again after a Venus OS update. By hand: /data/AfterburnerVenus/setup
+#
+# It adds one Node-RED tab, "Afterburner", next to your own flows and never changes those.
+# When Node-RED runs without a GX password, the tab goes in through Node-RED's admin API and
+# only the Afterburner nodes restart. Otherwise flows.json is edited while Node-RED is stopped
+# for a few seconds, and Node-RED is started again if it was running.
+
+if [ ! -f "/data/SetupHelper/HelperResources/IncludeHelpers" ]; then
+    echo "AfterburnerVenus needs SetupHelper: https://github.com/kwindrem/SetupHelper"
+    exit 1
+fi
+
+#### following line incorporates helper resources into this script
+source "/data/SetupHelper/HelperResources/IncludeHelpers"
+#### end of lines to include helper resources
+
+if [ "$scriptAction" == 'NONE' ]; then
+    standardActionPrompt
+fi
+
+flowFile="$scriptDir/flows/afterburner.json"
+flowTool="$scriptDir/install-flow.js"
+nodeRed=/service/node-red-venus
+
+waitNodeRedDown ()
+{
+    local i=0
+    while [ $i -lt 40 ] && ! svstat $nodeRed 2> /dev/null | grep -q ': down'; do
+        sleep 0.5
+        i=$(( i + 1 ))
+    done
+}
+
+# Puts the Afterburner tab in ("install") or takes it out ("remove"). Every path is all or
+# nothing: on failure the previous flows stay as they were. Returns non-zero on failure.
+applyFlow ()
+{
+    local action=$1 out rc wasUp=false
+    out=$(node "$flowTool" $action --api "$flowFile" 2>&1)
+    rc=$?
+    if [ $rc -eq 3 ]; then
+        logMessage "$out: using flows.json instead"
+        if node "$flowTool" $action --check "$flowFile" > /dev/null 2>&1; then
+            logMessage "flows.json is already up to date"
+            return 0
+        fi
+        svstat $nodeRed 2> /dev/null | grep -q ': up' && wasUp=true
+        if $wasUp ; then
+            svc -d $nodeRed
+            waitNodeRedDown
+        fi
+        out=$(node "$flowTool" $action --file "$flowFile" 2>&1)
+        rc=$?
+        if $wasUp ; then
+            svc -u $nodeRed
+        else
+            out="$out (Node-RED is off: the tab loads when Node-RED is switched on)"
+        fi
+    fi
+    logMessage "$out"
+    return $rc
+}
+
+if [ "$scriptAction" == 'INSTALL' ]; then
+    if ! command -v node > /dev/null || [ ! -d /usr/lib/node_modules/node-red ]; then
+        setInstallFailed $EXIT_INCOMPATIBLE_PLATFORM "AfterburnerVenus needs the Venus OS Large image (Node-RED)"
+    fi
+fi
+
+if [ "$scriptAction" == 'INSTALL' ] && ! $installFailed ; then
+    if ! applyFlow install ; then
+        setInstallFailed $EXIT_ERROR "the Afterburner flow could not be installed (see /var/log/PackageManager)"
+    fi
+fi
+
+# A real removal. A failed install is not undone here: applyFlow changed nothing in that case,
+# so the version that was there before (if any) keeps running.
+if [ "$scriptAction" == 'UNINSTALL' ] && ! $installFailed ; then
+    if ! applyFlow remove ; then
+        logMessage "ERROR: the Afterburner tab could not be removed; delete it in the Node-RED editor"
+    fi
+fi
+
+endScript
