@@ -12,9 +12,15 @@ flows and never touches those.
 
 | Card | Rows |
 |---|---|
-| **01. Heating** | Diesel Heater (on/off) · Heat Target (setpoint slider) · Heater Activity (run state, or the error while there is one, or *Offline*) · Frost Mode (on/off) |
+| **01. Heating** | Diesel Heater (on/off) · Heat Target (setpoint slider) · Heater Activity (run state, or the error while there is one, or *Offline*) · **Options** (on/off: opens card 04) |
 | **02. Heater status** | Heater Body (°C) · Fan (RPM) · Glow Plug power (W, current × voltage) while starting and stopping, **replaced by the cabin temperature while the heater runs** · Altitude. The whole card is **hidden while the heater is stopped or disconnected** |
 | 03. Heater details | Supply voltage, fuel use and pump, glow plug A and V, GPIO, analogue input, board temperature, humidity, pressure. **Not shown on the Switch pane**; the values are under Device List |
+| 04. Options *(while Options is on)* | Frost Mode Details · Schedule Details · Delayed Start/Stop Details: on/off switches that each open their card below, one at a time · **Sync Heater Clock** (a setting: while on, the heater's clock is set from the GX clock on connect and daily) |
+| 05. Frost Mode | Frost Mode (on/off) · Start Below · When Started (stop at target, hold frost target, hold usual setpoint) · Target · Max Power · Soak Time · Allowed From / Until |
+| 06. Schedule | The heater's 14 timers: Timer · Action · Start · Stop · Days · Temperature · **Save** · Status (Saved, Not saved, Off, Overlaps timer n). Changes are sent only with Save |
+| 07. Delayed Start/Stop | Start in (heater stopped) or Stop in (running): 15 min to 8 h · Time Left |
+
+Cards 04–07 close by themselves 5 minutes after the last touch, and while the heater is offline.
 
 **Language:** the cards follow the GX language (*Settings → General → Language*) when the package
 has it: **English** and **Dutch** (Nederlands) so far; error codes stay in English. The language is
@@ -32,8 +38,11 @@ takes the place of Heat Target. Rows for sensors that are not fitted stay hidden
   is online. When it goes offline the controls disappear and nothing is sent or queued.
 - The Afterburner's own screen, app and remote keep working at all times; the heater is the
   source of truth and the Switch pane follows it.
-- **Frost Mode** is the heater's own feature: when it is on, the *heater* starts itself below its
-  frost temperature (set on the Afterburner). That is not the flow.
+- **Frost Mode**, the **timers** (Schedule) and a **delayed start** are the heater's own features:
+  once set, the *heater* starts itself (below its frost temperature, at a timer's start time, when
+  the countdown ends), also when the touchscreen is off. The flow only sets them when you touch a
+  control; on its own it sends nothing but status requests, timer reads and, if Sync Heater Clock
+  is on, the time.
 - To take the touchscreen out of the loop at once: *Settings → Integrations → Node-RED → off*.
 - Test it yourself before relying on it, with the heater in view. Use at your own risk.
 
@@ -88,8 +97,13 @@ To keep downloading but install new versions of this package only by hand:
 `touch /data/setupOptions/AfterburnerVenus/DO_NOT_AUTO_INSTALL`.
 
 An update replaces only the Afterburner nodes that changed. The heater keeps running as it is;
-the flow sends it nothing but a status request (`Refresh`). After a **Venus OS update**
+the flow sends it nothing but a status request (`Refresh`) and reads its timers. After a **Venus OS update**
 PackageManager runs the install again at the next boot; nothing to do.
+
+**Beta versions** are published under the tag `beta`, for testing. Install one by hand with the
+commands under *Install*, replacing `latest` by `beta` (three times). PackageManager keeps
+following `latest` and does not go back to an older version by itself; to return to the release,
+run the same commands with `latest` again.
 
 ## Remove
 

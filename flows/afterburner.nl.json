@@ -45,7 +45,8 @@
   "y": 200,
   "wires": [
    [
-    "ab1node00000000a"
+    "ab1node00000000a",
+    "ab1node00000000d"
    ]
   ],
   "name": "+/status",
@@ -66,7 +67,8 @@
   "y": 260,
   "wires": [
    [
-    "ab1node00000000a"
+    "ab1node00000000a",
+    "ab1node00000000d"
    ]
   ],
   "name": "+/sts/#",
@@ -87,7 +89,8 @@
   "y": 320,
   "wires": [
    [
-    "ab1node00000000a"
+    "ab1node00000000a",
+    "ab1node00000000d"
    ]
   ],
   "name": "+/JSONout",
@@ -108,7 +111,8 @@
   "y": 400,
   "wires": [
    [
-    "ab1node00000000a"
+    "ab1node00000000a",
+    "ab1node00000000d"
    ]
   ],
   "name": "every 15 s",
@@ -214,11 +218,103 @@
    ]
   ],
   "name": "heater → screen",
-  "func": "// Afterburner -> screen.  Inputs: MQTT messages from the heater, '_tick' (every 15 s), '_resync'.\n// Outputs: one per row in ROLES (same order), then one MQTT out (Refresh only).\n// The four lines marked @build are replaced by build_flows.py; the values here are defaults.\nconst ROLES = [\"heater\", \"target\", \"power\", \"frost\", \"status\", \"body\", \"fan\", \"glowp\", \"room\", \"altitude\", \"supply\", \"fuelrate\", \"pump\", \"glowa\", \"glowv\", \"gpin1\", \"gpin2\", \"gpout1\", \"gpout2\", \"analog\", \"boardtemp\", \"humidity\", \"pressure\", \"temp2\", \"temp3\"]; // @build\nconst VALUES = {\"TempBody\": [[\"body\", 1]], \"FanRPM\": [[\"fan\", 1]], \"GlowPower\": [[\"glowp\", 1]], \"TempCurrent\": [[\"room\", 1]], \"Altitude\": [[\"altitude\", 1]], \"InputVoltage\": [[\"supply\", 1]], \"FuelRate\": [[\"fuelrate\", 0.001]], \"PumpActual\": [[\"pump\", 1]], \"GlowCurrent\": [[\"glowa\", 1]], \"GlowVoltage\": [[\"glowv\", 1]], \"GPin1\": [[\"gpin1\", 1]], \"GPin2\": [[\"gpin2\", 1]], \"GPout1\": [[\"gpout1\", 1]], \"GPout2\": [[\"gpout2\", 1]], \"GPanlg\": [[\"analog\", 1]], \"Temp4Current\": [[\"boardtemp\", 1]], \"Humidity\": [[\"humidity\", 1]], \"Pressure\": [[\"pressure\", 1]], \"Temp2Current\": [[\"temp2\", 1]], \"Temp3Current\": [[\"temp3\", 1]]}; // @build\nconst UI = {\"targetMin\": 7, \"targetMax\": 25, \"targetShowsRoom\": false, \"shownWhile\": {\"glowp\": \"not_running\", \"room\": \"running\"}, \"hiddenRows\": [\"supply\", \"fuelrate\", \"pump\", \"glowa\", \"glowv\", \"gpin1\", \"gpin2\", \"gpout1\", \"gpout2\", \"analog\", \"boardtemp\", \"humidity\", \"pressure\", \"temp2\", \"temp3\"], \"stoppedHiddenRows\": [\"body\", \"fan\", \"glowp\", \"room\", \"altitude\"]}; // @build\nconst ALLOW_SIM = false; // @build\n\nconst OUT = {};\nROLES.forEach((r, i) => { OUT[r] = i; });\nOUT.mqtt = ROLES.length;\nconst OFFLINE = 13;                // Status label index for \"Offline\"\nconst ERR_BASE = 14;               // Status label index of E-01; ErrorState 2..16 -> 14..28\nconst SIM = 'AfterburnerSIM';\nconst P = 'SwitchableOutput/output_1/';\nconst CONTROL_KEYS = ['Thermostat', 'Run', 'RunState', 'ErrorState', 'TempDesired',\n    'TempMin', 'TempMax', 'ThermStep', 'MinUserPower', 'MaxUserPower', 'FrostEnable'];\nconst KNOWN = CONTROL_KEYS.concat(Object.keys(VALUES).filter((k) => CONTROL_KEYS.indexOf(k) < 0));\nif (UI.targetShowsRoom && KNOWN.indexOf('TempCurrent') < 0) { KNOWN.push('TempCurrent'); }  // cabin shown in Heat Target\n// Values the heater does not send but the flow works out: name -> [inputs, formula]. Used when a row shows them.\nconst DERIVED = { GlowPower: [['GlowCurrent', 'GlowVoltage'], (a, v) => Math.round(a * v * 10) / 10] };\nObject.keys(DERIVED).forEach((d) => {\n    if (VALUES[d]) { DERIVED[d][0].forEach((k) => { if (KNOWN.indexOf(k) < 0) { KNOWN.push(k); } }); }\n});\nconst VALUE_ROWS = [];\nObject.keys(VALUES).forEach((k) => VALUES[k].forEach((t) => { if (VALUE_ROWS.indexOf(t[0]) < 0) { VALUE_ROWS.push(t[0]); } }));\nconst now = Date.now();\nlet S = flow.get('ab');\nif (!S) {\n    S = { h: {}, shown: {}, mem: {}, online: false, prefix: null, startAt: now, lastSeen: 0, probeAt: 0, resynced: false, vis: '', ivis: {} };\n}\nS.ui = UI;                         // screen limits, also used by \"screen -> heater\"\nconst outs = [];\nfor (let i = 0; i <= ROLES.length; i++) { outs.push([]); }\nconst has = (row) => OUT[row] !== undefined;\nconst put = (row, payload) => { if (has(row)) { outs[OUT[row]].push({ payload: payload }); } };\nconst show = (row, v) => { S.shown[row] = v; put(row, v); };   // a value written into a switch\nconst clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));\nconst refresh = () => outs[OUT.mqtt].push({ topic: S.prefix + '/cmd/Refresh', payload: '1', qos: 0, retain: false });\n\nfunction pct(demand) {\n    const lo = S.h.MinUserPower === undefined ? 8 : S.h.MinUserPower;\n    const hi = S.h.MaxUserPower === undefined ? 35 : S.h.MaxUserPower;\n    if (hi <= lo) { return 0; }\n    return Math.round(clamp((demand - lo) / (hi - lo) * 100, 0, 100));\n}\n\n// Setpoint range on screen: the screen limits from layout.json, narrowed to what the heater allows.\n// If the heater's setpoint is outside that (set on the heater or its app), the range stretches to\n// include it, so the screen always shows the truth; it shrinks back once the setpoint is inside again.\nfunction targetRange() {\n    const hLo = S.h.TempMin === undefined ? 8 : S.h.TempMin;\n    const hHi = S.h.TempMax === undefined ? 35 : S.h.TempMax;\n    let lo = Math.max(UI.targetMin, hLo);\n    let hi = Math.min(UI.targetMax, hHi);\n    const t = S.h.TempDesired;\n    if (S.h.Thermostat === 1 && t !== undefined) { lo = Math.min(lo, Math.max(t, hLo)); hi = Math.max(hi, Math.min(t, hHi)); }\n    return hi > lo ? [lo, hi] : [lo, lo + 1];\n}\n\n// Remember the last setpoint (thermostat) and power level (fixed) separately: the heater keeps only one.\nfunction remember(v) {\n    const key = S.h.Thermostat === 1 ? 'thermo' : (S.h.Thermostat === 0 ? 'fixed' : null);\n    if (!key || S.mem[key] === v) { return; }\n    S.memPrev = Object.assign({}, S.mem);\n    S.memAt = now;\n    S.mem[key] = v;\n}\n\n// One Status row: the error while there is one, otherwise the run state.\nfunction statusValue() {\n    if (!S.online) { return OFFLINE; }\n    const e = S.h.ErrorState;\n    if (e !== undefined && e > 1) { return ERR_BASE + clamp(Math.round(e), 2, 16) - 2; }\n    if (S.h.RunState === undefined) { return null; }\n    return clamp(Math.round(S.h.RunState), 0, 12);\n}\n\n// Show Target in thermostat mode, Power in fixed mode, nothing while offline.\nfunction showControls() {\n    const fixed = S.h.Thermostat === 0;\n    const key = !S.online ? 'off' : (fixed ? 'fixed' : 'thermo');\n    if (key === S.vis) { return; }\n    S.vis = key;\n    const vis = (row, yes) => { const o = {}; o[P + 'Settings/ShowUIControl'] = yes ? 2 : 0; put(row, o); };\n    vis('heater', S.online);\n    vis('mode', S.online);\n    vis('frost', S.online);\n    vis('target', S.online && !fixed);\n    vis('power', S.online && fixed);\n    if (!S.online) {\n        put('status', OFFLINE);\n        VALUE_ROWS.forEach((r) => { put(r, { Value: null }); setRowVis(r); });   // blank and hide every value row\n    }\n}\n\nfunction pushLimits() {\n    const r = targetRange();\n    const o = {};\n    o[P + 'Settings/DimmingMin'] = r[0];\n    o[P + 'Settings/DimmingMax'] = r[1];\n    o[P + 'Settings/StepSize'] = S.h.ThermStep === 2 ? 1 : 0.5;\n    put('target', o);\n}\n\n// Write one stored heater value to its row(s) on the screen.\n// Rows with layout \"shown_while\": only shown while the heater runs (RunState 5) or only while it does not.\nfunction rowShown(row) {\n    const when = (UI.shownWhile || {})[row];\n    if (!when) { return true; }\n    return (S.h.RunState === 5) === (when === 'running');\n}\n\n// Value rows are shown by their own \"Show\" setting (gui-v2 shows an indicator with an empty value as an\n// empty line, so blanking alone does not hide it). Shown only while the heater is online, its value has\n// arrived (a sensor that is not fitted never shows), its shown_while rule holds and its card is not hidden.\n// The build starts every value row hidden; written only when it changes.\nconst SHOW_IN = 'GenericInput/0/Settings/ShowUIInput';\nconst SOURCE_OF = {};\nObject.keys(VALUES).forEach((k) => VALUES[k].forEach((t) => { SOURCE_OF[t[0]] = k; }));\nfunction rowVisible(row) {\n    if ((UI.hiddenRows || []).indexOf(row) >= 0 || !S.online) { return false; }\n    if ((UI.stoppedHiddenRows || []).indexOf(row) >= 0 && S.h.RunState === 0) { return false; }   // card hidden while Stopped\n    if (S.h[SOURCE_OF[row]] === undefined) { return false; }\n    return rowShown(row);\n}\nfunction setRowVis(row) {\n    const v = rowVisible(row) ? 2 : 0;\n    if (!S.ivis) { S.ivis = {}; }\n    if (S.ivis[row] === v) { return; }\n    S.ivis[row] = v;\n    const o = {}; o[SHOW_IN] = v; put(row, o);\n}\n\nfunction push(name) {\n    const v = S.h[name];\n    if (v === undefined || !S.online) { return; }\n    (VALUES[name] || []).forEach((t) => {\n        put(t[0], { Value: rowShown(t[0]) ? Math.round(v * t[1] * 1000) / 1000 : null });\n        setRowVis(t[0]);\n    });\n    switch (name) {\n        case 'Run': show('heater', v ? 1 : 0); break;\n        case 'FrostEnable': show('frost', v ? 1 : 0); break;\n        case 'TempDesired':\n            remember(v);\n            if (S.h.Thermostat === 1) { pushLimits(); show('target', v); }\n            else if (S.h.Thermostat === 0) { show('power', pct(v)); }\n            break;\n        case 'TempCurrent':\n            if (UI.targetShowsRoom) { const o = {}; o[P + 'Measurement'] = v; put('target', o); }\n            break;\n        case 'Thermostat':\n            // TempDesired of the new mode may have arrived just before the mode itself: undo that wrong memory.\n            if (S.memPrev && now - S.memAt < 3000) { S.mem = S.memPrev; }\n            if (S.h.TempDesired !== undefined) { S.mem[v === 1 ? 'thermo' : 'fixed'] = S.h.TempDesired; }\n            show('mode', v === 1 ? 0 : 1); showControls(); pushLimits(); push('TempDesired');\n            break;\n        case 'RunState': case 'ErrorState': {\n            const s = statusValue();\n            if (s !== null) { put('status', s); }\n            if (name === 'RunState') {          // re-show or blank the rows that depend on running\n                Object.keys(VALUES).forEach((k) => {\n                    if (VALUES[k].some((t) => (UI.shownWhile || {})[t[0]])) { push(k); }\n                });\n                VALUE_ROWS.forEach(setRowVis);   // cards hidden while Stopped\n            }\n            break;\n        }\n        case 'TempMin': case 'TempMax': case 'ThermStep': pushLimits(); push('TempDesired'); break;\n        case 'MinUserPower': case 'MaxUserPower': push('TempDesired'); break;\n    }\n}\n\nfunction setValue(name, raw) {\n    if (KNOWN.indexOf(name) < 0) { return; }\n    const v = Number(raw);\n    if (!isFinite(v) || S.h[name] === v) { return; }\n    S.h[name] = v;\n    push(name);\n    Object.keys(DERIVED).forEach((d) => {\n        const inputs = DERIVED[d][0];\n        if (!VALUES[d] || inputs.indexOf(name) < 0) { return; }\n        const args = inputs.map((k) => S.h[k]);\n        if (args.some((a) => a === undefined)) { return; }\n        const r = DERIVED[d][1].apply(null, args);\n        if (S.h[d] !== r) { S.h[d] = r; push(d); }\n    });\n}\n\nfunction resync() {\n    S.vis = '';\n    showControls();\n    if (S.online) { pushLimits(); }\n    KNOWN.forEach(push);\n}\n\nfunction goOnline() {\n    if (S.online) { return; }\n    S.online = true;\n    refresh();\n    resync();          // also undoes anything touched on the screen while the heater was away\n}\n\nfunction goOffline() {\n    S.online = false;\n    S.probeAt = 0;\n    S.h = {};          // forget everything; the heater must report its state again before any command\n    S.shown = {};\n    S.vis = '';\n    showControls();\n}\n\nif (msg.topic === '_tick') {\n    if (!S.resynced && now - S.startAt > 20000) { S.resynced = true; resync(); }\n    // Once a minute, write every value row's value and \"Show\" setting again: an indicator node that was\n    // restarted on its own (e.g. by an update that changed only that row) comes back empty and hidden.\n    S.ticks = (S.ticks || 0) + 1;\n    if (S.online && S.ticks % 4 === 0) { S.ivis = {}; Object.keys(VALUES).forEach(push); }\n    if (S.online) {\n        if (S.probeAt && now - S.probeAt > 10000) { goOffline(); }\n        else if (!S.probeAt && now - S.lastSeen > 60000) { S.probeAt = now; refresh(); }\n    } else {\n        showControls();\n    }\n} else if (msg.topic === '_resync') {\n    resync();\n} else {\n    const parts = String(msg.topic).split('/');\n    const prefix = parts[0];\n    if (parts.length < 2 || prefix === 'N' || prefix === 'homeassistant') { return null; }\n    if (!ALLOW_SIM && prefix === SIM) { return null; }\n    if (!S.prefix) { S.prefix = prefix; }\n    if (S.prefix === SIM && prefix !== SIM) {       // a real heater always wins over the simulator\n        S.prefix = prefix; S.h = {}; S.shown = {}; S.online = false; S.vis = '';\n    }\n    if (prefix !== S.prefix) { return null; }\n    const live = msg.retain !== true;\n    if (parts[1] === 'status') {\n        S.lastSeen = now; S.probeAt = 0;\n        if (String(msg.payload) === 'online') { goOnline(); } else if (S.online) { goOffline(); }\n    } else {\n        if (live) { S.lastSeen = now; S.probeAt = 0; goOnline(); }   // live traffic proves it is there\n        if (parts[1] === 'sts' && parts.length === 3) {\n            setValue(parts[2], msg.payload);\n        } else if (parts[1] === 'JSONout') {\n            let o = msg.payload;\n            if (typeof o === 'string') { try { o = JSON.parse(o); } catch (e) { o = null; } }\n            if (o && typeof o === 'object') {\n                // limits and mode first, so TempDesired lands on the right slider within the right range\n                ['TempMin', 'TempMax', 'ThermStep', 'Thermostat'].forEach((k) => { if (o[k] !== undefined) { setValue(k, o[k]); } });\n                Object.keys(o).forEach((k) => setValue(k, o[k]));\n            }\n        }\n    }\n}\n\nflow.set('ab', S);\nnode.status({\n    fill: S.online ? 'green' : 'red', shape: 'dot',\n    text: (S.prefix || 'no heater seen') + (S.online ? ' online' : ' offline')\n});\nreturn outs.map((a) => (a.length ? a : null));\n",
+  "func": "// Afterburner -> screen.  Inputs: MQTT messages from the heater, '_tick' (every 15 s), '_resync'.\n// Outputs: one per row in ROLES (same order), then one MQTT out (Refresh only).\n// The four lines marked @build are replaced by build_flows.py; the values here are defaults.\nconst ROLES = [\"heater\", \"target\", \"power\", \"frost\", \"status\", \"body\", \"fan\", \"glowp\", \"room\", \"altitude\", \"supply\", \"fuelrate\", \"pump\", \"glowa\", \"glowv\", \"gpin1\", \"gpin2\", \"gpout1\", \"gpout2\", \"analog\", \"boardtemp\", \"humidity\", \"pressure\", \"temp2\", \"temp3\"]; // @build\nconst VALUES = {\"TempBody\": [[\"body\", 1]], \"FanRPM\": [[\"fan\", 1]], \"GlowPower\": [[\"glowp\", 1]], \"TempCurrent\": [[\"room\", 1]], \"Altitude\": [[\"altitude\", 1]], \"InputVoltage\": [[\"supply\", 1]], \"FuelRate\": [[\"fuelrate\", 0.001]], \"PumpActual\": [[\"pump\", 1]], \"GlowCurrent\": [[\"glowa\", 1]], \"GlowVoltage\": [[\"glowv\", 1]], \"GPin1\": [[\"gpin1\", 1]], \"GPin2\": [[\"gpin2\", 1]], \"GPout1\": [[\"gpout1\", 1]], \"GPout2\": [[\"gpout2\", 1]], \"GPanlg\": [[\"analog\", 1]], \"Temp4Current\": [[\"boardtemp\", 1]], \"Humidity\": [[\"humidity\", 1]], \"Pressure\": [[\"pressure\", 1]], \"Temp2Current\": [[\"temp2\", 1]], \"Temp3Current\": [[\"temp3\", 1]]}; // @build\nconst UI = {\"targetMin\": 7, \"targetMax\": 25, \"targetShowsRoom\": false, \"shownWhile\": {\"glowp\": \"not_running\", \"room\": \"running\"}, \"hiddenRows\": [\"supply\", \"fuelrate\", \"pump\", \"glowa\", \"glowv\", \"gpin1\", \"gpin2\", \"gpout1\", \"gpout2\", \"analog\", \"boardtemp\", \"humidity\", \"pressure\", \"temp2\", \"temp3\"], \"stoppedHiddenRows\": [\"body\", \"fan\", \"glowp\", \"room\", \"altitude\"], \"optionsVis\": [\"frost\"]}; // @build\nconst ALLOW_SIM = false; // @build\n\nconst OUT = {};\nROLES.forEach((r, i) => { OUT[r] = i; });\nOUT.mqtt = ROLES.length;\nconst OFFLINE = 13;                // Status label index for \"Offline\"\nconst ERR_BASE = 14;               // Status label index of E-01; ErrorState 2..16 -> 14..28\nconst SIM = 'AfterburnerSIM';\nconst P = 'SwitchableOutput/output_1/';\nconst CONTROL_KEYS = ['Thermostat', 'Run', 'RunState', 'ErrorState', 'TempDesired',\n    'TempMin', 'TempMax', 'ThermStep', 'MinUserPower', 'MaxUserPower', 'FrostEnable'];\nconst KNOWN = CONTROL_KEYS.concat(Object.keys(VALUES).filter((k) => CONTROL_KEYS.indexOf(k) < 0));\nif (UI.targetShowsRoom && KNOWN.indexOf('TempCurrent') < 0) { KNOWN.push('TempCurrent'); }  // cabin shown in Heat Target\n// Values the heater does not send but the flow works out: name -> [inputs, formula]. Used when a row shows them.\nconst DERIVED = { GlowPower: [['GlowCurrent', 'GlowVoltage'], (a, v) => Math.round(a * v * 10) / 10] };\nObject.keys(DERIVED).forEach((d) => {\n    if (VALUES[d]) { DERIVED[d][0].forEach((k) => { if (KNOWN.indexOf(k) < 0) { KNOWN.push(k); } }); }\n});\nconst VALUE_ROWS = [];\nObject.keys(VALUES).forEach((k) => VALUES[k].forEach((t) => { if (VALUE_ROWS.indexOf(t[0]) < 0) { VALUE_ROWS.push(t[0]); } }));\nconst now = Date.now();\nlet S = flow.get('ab');\nif (!S) {\n    S = { h: {}, shown: {}, mem: {}, online: false, prefix: null, startAt: now, lastSeen: 0, probeAt: 0, resynced: false, vis: '', ivis: {} };\n}\nS.ui = UI;                         // screen limits, also used by \"screen -> heater\"\nconst outs = [];\nfor (let i = 0; i <= ROLES.length; i++) { outs.push([]); }\nconst has = (row) => OUT[row] !== undefined;\nconst put = (row, payload) => { if (has(row)) { outs[OUT[row]].push({ payload: payload }); } };\nconst show = (row, v) => { S.shown[row] = v; put(row, v); };   // a value written into a switch\nconst clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));\nconst refresh = () => outs[OUT.mqtt].push({ topic: S.prefix + '/cmd/Refresh', payload: '1', qos: 0, retain: false });\n\nfunction pct(demand) {\n    const lo = S.h.MinUserPower === undefined ? 8 : S.h.MinUserPower;\n    const hi = S.h.MaxUserPower === undefined ? 35 : S.h.MaxUserPower;\n    if (hi <= lo) { return 0; }\n    return Math.round(clamp((demand - lo) / (hi - lo) * 100, 0, 100));\n}\n\n// Setpoint range on screen: the screen limits from layout.json, narrowed to what the heater allows.\n// If the heater's setpoint is outside that (set on the heater or its app), the range stretches to\n// include it, so the screen always shows the truth; it shrinks back once the setpoint is inside again.\nfunction targetRange() {\n    const hLo = S.h.TempMin === undefined ? 8 : S.h.TempMin;\n    const hHi = S.h.TempMax === undefined ? 35 : S.h.TempMax;\n    let lo = Math.max(UI.targetMin, hLo);\n    let hi = Math.min(UI.targetMax, hHi);\n    const t = S.h.TempDesired;\n    if (S.h.Thermostat === 1 && t !== undefined) { lo = Math.min(lo, Math.max(t, hLo)); hi = Math.max(hi, Math.min(t, hHi)); }\n    return hi > lo ? [lo, hi] : [lo, lo + 1];\n}\n\n// Remember the last setpoint (thermostat) and power level (fixed) separately: the heater keeps only one.\nfunction remember(v) {\n    const key = S.h.Thermostat === 1 ? 'thermo' : (S.h.Thermostat === 0 ? 'fixed' : null);\n    if (!key || S.mem[key] === v) { return; }\n    S.memPrev = Object.assign({}, S.mem);\n    S.memAt = now;\n    S.mem[key] = v;\n}\n\n// One Status row: the error while there is one, otherwise the run state.\nfunction statusValue() {\n    if (!S.online) { return OFFLINE; }\n    const e = S.h.ErrorState;\n    if (e !== undefined && e > 1) { return ERR_BASE + clamp(Math.round(e), 2, 16) - 2; }\n    if (S.h.RunState === undefined) { return null; }\n    return clamp(Math.round(S.h.RunState), 0, 12);\n}\n\n// Show Target in thermostat mode, Power in fixed mode, nothing while offline.\nfunction showControls() {\n    const fixed = S.h.Thermostat === 0;\n    const key = !S.online ? 'off' : (fixed ? 'fixed' : 'thermo');\n    if (key === S.vis) { return; }\n    S.vis = key;\n    const vis = (row, yes) => {\n        if ((UI.optionsVis || []).indexOf(row) >= 0) { return; }   // on a card the options code opens (Frost Mode)\n        const o = {}; o[P + 'Settings/ShowUIControl'] = yes ? 2 : 0; put(row, o);\n    };\n    vis('heater', S.online);\n    vis('mode', S.online);\n    vis('frost', S.online);\n    vis('target', S.online && !fixed);\n    vis('power', S.online && fixed);\n    if (!S.online) {\n        put('status', OFFLINE);\n        VALUE_ROWS.forEach((r) => { put(r, { Value: null }); setRowVis(r); });   // blank and hide every value row\n    }\n}\n\nfunction pushLimits() {\n    const r = targetRange();\n    const o = {};\n    o[P + 'Settings/DimmingMin'] = r[0];\n    o[P + 'Settings/DimmingMax'] = r[1];\n    o[P + 'Settings/StepSize'] = S.h.ThermStep === 2 ? 1 : 0.5;\n    put('target', o);\n}\n\n// Write one stored heater value to its row(s) on the screen.\n// Rows with layout \"shown_while\": only shown while the heater runs (RunState 5) or only while it does not.\nfunction rowShown(row) {\n    const when = (UI.shownWhile || {})[row];\n    if (!when) { return true; }\n    return (S.h.RunState === 5) === (when === 'running');\n}\n\n// Value rows are shown by their own \"Show\" setting (gui-v2 shows an indicator with an empty value as an\n// empty line, so blanking alone does not hide it). Shown only while the heater is online, its value has\n// arrived (a sensor that is not fitted never shows), its shown_while rule holds and its card is not hidden.\n// The build starts every value row hidden; written only when it changes.\nconst SHOW_IN = 'GenericInput/0/Settings/ShowUIInput';\nconst SOURCE_OF = {};\nObject.keys(VALUES).forEach((k) => VALUES[k].forEach((t) => { SOURCE_OF[t[0]] = k; }));\nfunction rowVisible(row) {\n    if ((UI.hiddenRows || []).indexOf(row) >= 0 || !S.online) { return false; }\n    if ((UI.stoppedHiddenRows || []).indexOf(row) >= 0 && S.h.RunState === 0) { return false; }   // card hidden while Stopped\n    if (S.h[SOURCE_OF[row]] === undefined) { return false; }\n    return rowShown(row);\n}\nfunction setRowVis(row) {\n    const v = rowVisible(row) ? 2 : 0;\n    if (!S.ivis) { S.ivis = {}; }\n    if (S.ivis[row] === v) { return; }\n    S.ivis[row] = v;\n    const o = {}; o[SHOW_IN] = v; put(row, o);\n}\n\nfunction push(name) {\n    const v = S.h[name];\n    if (v === undefined || !S.online) { return; }\n    (VALUES[name] || []).forEach((t) => {\n        put(t[0], { Value: rowShown(t[0]) ? Math.round(v * t[1] * 1000) / 1000 : null });\n        setRowVis(t[0]);\n    });\n    switch (name) {\n        case 'Run': show('heater', v ? 1 : 0); break;\n        case 'FrostEnable': show('frost', v ? 1 : 0); break;\n        case 'TempDesired':\n            remember(v);\n            if (S.h.Thermostat === 1) { pushLimits(); show('target', v); }\n            else if (S.h.Thermostat === 0) { show('power', pct(v)); }\n            break;\n        case 'TempCurrent':\n            if (UI.targetShowsRoom) { const o = {}; o[P + 'Measurement'] = v; put('target', o); }\n            break;\n        case 'Thermostat':\n            // TempDesired of the new mode may have arrived just before the mode itself: undo that wrong memory.\n            if (S.memPrev && now - S.memAt < 3000) { S.mem = S.memPrev; }\n            if (S.h.TempDesired !== undefined) { S.mem[v === 1 ? 'thermo' : 'fixed'] = S.h.TempDesired; }\n            show('mode', v === 1 ? 0 : 1); showControls(); pushLimits(); push('TempDesired');\n            break;\n        case 'RunState': case 'ErrorState': {\n            const s = statusValue();\n            if (s !== null) { put('status', s); }\n            if (name === 'RunState') {          // re-show or blank the rows that depend on running\n                Object.keys(VALUES).forEach((k) => {\n                    if (VALUES[k].some((t) => (UI.shownWhile || {})[t[0]])) { push(k); }\n                });\n                VALUE_ROWS.forEach(setRowVis);   // cards hidden while Stopped\n            }\n            break;\n        }\n        case 'TempMin': case 'TempMax': case 'ThermStep': pushLimits(); push('TempDesired'); break;\n        case 'MinUserPower': case 'MaxUserPower': push('TempDesired'); break;\n    }\n}\n\nfunction setValue(name, raw) {\n    if (KNOWN.indexOf(name) < 0) { return; }\n    const v = Number(raw);\n    if (!isFinite(v) || S.h[name] === v) { return; }\n    S.h[name] = v;\n    push(name);\n    Object.keys(DERIVED).forEach((d) => {\n        const inputs = DERIVED[d][0];\n        if (!VALUES[d] || inputs.indexOf(name) < 0) { return; }\n        const args = inputs.map((k) => S.h[k]);\n        if (args.some((a) => a === undefined)) { return; }\n        const r = DERIVED[d][1].apply(null, args);\n        if (S.h[d] !== r) { S.h[d] = r; push(d); }\n    });\n}\n\nfunction resync() {\n    S.vis = '';\n    showControls();\n    if (S.online) { pushLimits(); }\n    KNOWN.forEach(push);\n}\n\nfunction goOnline() {\n    if (S.online) { return; }\n    S.online = true;\n    refresh();\n    resync();          // also undoes anything touched on the screen while the heater was away\n}\n\nfunction goOffline() {\n    S.online = false;\n    S.probeAt = 0;\n    S.h = {};          // forget everything; the heater must report its state again before any command\n    S.shown = {};\n    S.vis = '';\n    showControls();\n}\n\nif (msg.topic === '_tick') {\n    if (!S.resynced && now - S.startAt > 20000) { S.resynced = true; resync(); }\n    // Once a minute, write every value row's value and \"Show\" setting again: an indicator node that was\n    // restarted on its own (e.g. by an update that changed only that row) comes back empty and hidden.\n    S.ticks = (S.ticks || 0) + 1;\n    if (S.online && S.ticks % 4 === 0) { S.ivis = {}; Object.keys(VALUES).forEach(push); }\n    if (S.online) {\n        if (S.probeAt && now - S.probeAt > 10000) { goOffline(); }\n        else if (!S.probeAt && now - S.lastSeen > 60000) { S.probeAt = now; refresh(); }\n    } else {\n        showControls();\n    }\n} else if (msg.topic === '_resync') {\n    resync();\n} else {\n    const parts = String(msg.topic).split('/');\n    const prefix = parts[0];\n    if (parts.length < 2 || prefix === 'N' || prefix === 'homeassistant') { return null; }\n    if (!ALLOW_SIM && prefix === SIM) { return null; }\n    if (!S.prefix) { S.prefix = prefix; }\n    if (S.prefix === SIM && prefix !== SIM) {       // a real heater always wins over the simulator\n        S.prefix = prefix; S.h = {}; S.shown = {}; S.online = false; S.vis = '';\n    }\n    if (prefix !== S.prefix) { return null; }\n    const live = msg.retain !== true;\n    if (parts[1] === 'status') {\n        S.lastSeen = now; S.probeAt = 0;\n        if (String(msg.payload) === 'online') { goOnline(); } else if (S.online) { goOffline(); }\n    } else {\n        if (live) { S.lastSeen = now; S.probeAt = 0; goOnline(); }   // live traffic proves it is there\n        if (parts[1] === 'sts' && parts.length === 3) {\n            setValue(parts[2], msg.payload);\n        } else if (parts[1] === 'JSONout') {\n            let o = msg.payload;\n            if (typeof o === 'string') { try { o = JSON.parse(o); } catch (e) { o = null; } }\n            if (o && typeof o === 'object') {\n                // limits and mode first, so TempDesired lands on the right slider within the right range\n                ['TempMin', 'TempMax', 'ThermStep', 'Thermostat'].forEach((k) => { if (o[k] !== undefined) { setValue(k, o[k]); } });\n                Object.keys(o).forEach((k) => setValue(k, o[k]));\n            }\n        }\n    }\n}\n\nflow.set('ab', S);\nnode.status({\n    fill: S.online ? 'green' : 'red', shape: 'dot',\n    text: (S.prefix || 'no heater seen') + (S.online ? ' online' : ' offline')\n});\nreturn outs.map((a) => (a.length ? a : null));\n",
   "outputs": 26,
   "timeout": 0,
   "noerr": 0,
   "initialize": "flow.set('ab', undefined);",
+  "finalize": "",
+  "libs": []
+ },
+ {
+  "id": "ab1node00000000d",
+  "type": "function",
+  "z": "ab1tabmain000001",
+  "x": 420,
+  "y": 700,
+  "wires": [
+   [
+    "ab1node00000007e"
+   ],
+   [
+    "ab1node00000007f"
+   ],
+   [
+    "ab1node000000080"
+   ],
+   [
+    "ab1node000000081"
+   ],
+   [
+    "ab1node000000082"
+   ],
+   [
+    "ab1node00000007d"
+   ],
+   [
+    "ab1node000000083"
+   ],
+   [
+    "ab1node000000084"
+   ],
+   [
+    "ab1node000000085"
+   ],
+   [
+    "ab1node000000086"
+   ],
+   [
+    "ab1node000000087"
+   ],
+   [
+    "ab1node000000088"
+   ],
+   [
+    "ab1node000000089"
+   ],
+   [
+    "ab1node00000008a"
+   ],
+   [
+    "ab1node00000008b"
+   ],
+   [
+    "ab1node00000008c"
+   ],
+   [
+    "ab1node00000008d"
+   ],
+   [
+    "ab1node00000008e"
+   ],
+   [
+    "ab1node00000008f"
+   ],
+   [
+    "ab1node000000090"
+   ],
+   [
+    "ab1node000000091"
+   ],
+   [
+    "ab1node000000092"
+   ],
+   [
+    "ab1node000000093"
+   ],
+   [
+    "ab1node000000094"
+   ],
+   [
+    "ab1node00000000c"
+   ]
+  ],
+  "name": "options → screen and heater",
+  "func": "// Options cards (plan §4.3): Options, Frost Mode, Schedule, Delayed Start/Stop, and Sync Heater Clock.\n// Inputs: the heater's MQTT messages (+/status, +/sts/#, +/JSONout), '_tick' every 15 s, and the second\n// output of every options switch (topic ab-<role>/<state|selected>).\n// Outputs: one per row in ROLES (same order), then one MQTT out (JSONin only, QoS 0, never retained).\n// Safety (plan §5): openers and Sync Heater Clock never start or stop the heater. Frost settings, a delay\n// and a timer are sent only after a touch, never during the start-up guard or while the heater is offline.\n// On its own the flow sends only TQuery (reading the timers) and, while Sync Heater Clock is on, DateTime.\n// The two lines marked @build are replaced by build_flows.py (rows, labels and texts in the flow's language).\nconst ROLES = [\"options\", \"frostopen\", \"schedopen\", \"delayopen\", \"clocksync\", \"frost\", \"froston\", \"frostmode\", \"frosttarget\", \"frostmax\", \"frostsoak\", \"frostfrom\", \"frostuntil\", \"tmrsel\", \"tmraction\", \"tmrstart\", \"tmrstop\", \"tmrdays\", \"tmrtemp\", \"tmrsave\", \"tmrstatus\", \"delaystart\", \"delaystop\", \"delayleft\"]; // @build\nconst CONF = {\"cards\": [{\"opener\": \"options\", \"rows\": [\"frostopen\", \"schedopen\", \"delayopen\", \"clocksync\"]}, {\"opener\": \"frostopen\", \"rows\": [\"frost\", \"froston\", \"frostmode\", \"frosttarget\", \"frostmax\", \"frostsoak\", \"frostfrom\", \"frostuntil\"]}, {\"opener\": \"schedopen\", \"rows\": [\"tmrsel\", \"tmraction\", \"tmrstart\", \"tmrstop\", \"tmrdays\", \"tmrtemp\", \"tmrsave\", \"tmrstatus\"]}, {\"opener\": \"delayopen\", \"rows\": [\"delaystart\", \"delaystop\", \"delayleft\"]}], \"rows\": {\"options\": {\"node\": \"switch\", \"type\": 1, \"name\": \"04. Opties\", \"labels\": [], \"options\": true, \"setting\": false}, \"frostopen\": {\"node\": \"switch\", \"type\": 1, \"name\": \"01. Details vorstbeveiliging\", \"labels\": [], \"options\": true, \"setting\": false}, \"schedopen\": {\"node\": \"switch\", \"type\": 1, \"name\": \"02. Details schema\", \"labels\": [], \"options\": true, \"setting\": false}, \"delayopen\": {\"node\": \"switch\", \"type\": 1, \"name\": \"03. Details uitgestelde start/stop\", \"labels\": [], \"options\": true, \"setting\": false}, \"clocksync\": {\"node\": \"switch\", \"type\": 1, \"name\": \"04. Klok kachel gelijkzetten\", \"labels\": [], \"options\": true, \"setting\": true}, \"frost\": {\"node\": \"switch\", \"type\": 1, \"name\": \"01. Vorstbeveiliging\", \"labels\": [], \"options\": false, \"setting\": false}, \"froston\": {\"node\": \"switch\", \"type\": 6, \"name\": \"02. Start onder\", \"labels\": [\"1 °C\", \"2 °C\", \"3 °C\", \"4 °C\", \"5 °C\", \"6 °C\", \"7 °C\", \"8 °C\", \"9 °C\", \"10 °C\", \"11 °C\", \"12 °C\", \"13 °C\", \"14 °C\", \"15 °C\"], \"options\": true, \"setting\": false}, \"frostmode\": {\"node\": \"switch\", \"type\": 6, \"name\": \"03. Na de start\", \"labels\": [\"Stoppen bij doel\", \"Doel vasthouden\", \"Normale temp. vasthouden\"], \"options\": true, \"setting\": false}, \"frosttarget\": {\"node\": \"switch\", \"type\": 6, \"name\": \"04. Doel\", \"labels\": [\"2 °C\", \"3 °C\", \"4 °C\", \"5 °C\", \"6 °C\", \"7 °C\", \"8 °C\", \"9 °C\", \"10 °C\", \"11 °C\", \"12 °C\", \"13 °C\", \"14 °C\", \"15 °C\", \"16 °C\", \"17 °C\", \"18 °C\", \"19 °C\", \"20 °C\", \"21 °C\", \"22 °C\", \"23 °C\", \"24 °C\", \"25 °C\"], \"options\": true, \"setting\": false}, \"frostmax\": {\"node\": \"switch\", \"type\": 6, \"name\": \"05. Max. vermogen\", \"labels\": [\"10 %\", \"20 %\", \"30 %\", \"40 %\", \"50 %\", \"60 %\", \"70 %\", \"80 %\", \"90 %\", \"100 %\"], \"options\": true, \"setting\": false}, \"frostsoak\": {\"node\": \"switch\", \"type\": 6, \"name\": \"06. Nadraaitijd\", \"labels\": [\"Uit\", \"5 min\", \"10 min\", \"15 min\", \"20 min\", \"25 min\", \"30 min\", \"35 min\", \"40 min\", \"45 min\", \"50 min\", \"55 min\", \"60 min\", \"65 min\", \"70 min\", \"75 min\", \"80 min\", \"85 min\", \"90 min\", \"95 min\", \"100 min\", \"105 min\", \"110 min\", \"115 min\", \"120 min\"], \"options\": true, \"setting\": false}, \"frostfrom\": {\"node\": \"switch\", \"type\": 6, \"name\": \"07. Toegestaan vanaf\", \"labels\": [\"Altijd\", \"00:00\", \"00:15\", \"00:30\", \"00:45\", \"01:00\", \"01:15\", \"01:30\", \"01:45\", \"02:00\", \"02:15\", \"02:30\", \"02:45\", \"03:00\", \"03:15\", \"03:30\", \"03:45\", \"04:00\", \"04:15\", \"04:30\", \"04:45\", \"05:00\", \"05:15\", \"05:30\", \"05:45\", \"06:00\", \"06:15\", \"06:30\", \"06:45\", \"07:00\", \"07:15\", \"07:30\", \"07:45\", \"08:00\", \"08:15\", \"08:30\", \"08:45\", \"09:00\", \"09:15\", \"09:30\", \"09:45\", \"10:00\", \"10:15\", \"10:30\", \"10:45\", \"11:00\", \"11:15\", \"11:30\", \"11:45\", \"12:00\", \"12:15\", \"12:30\", \"12:45\", \"13:00\", \"13:15\", \"13:30\", \"13:45\", \"14:00\", \"14:15\", \"14:30\", \"14:45\", \"15:00\", \"15:15\", \"15:30\", \"15:45\", \"16:00\", \"16:15\", \"16:30\", \"16:45\", \"17:00\", \"17:15\", \"17:30\", \"17:45\", \"18:00\", \"18:15\", \"18:30\", \"18:45\", \"19:00\", \"19:15\", \"19:30\", \"19:45\", \"20:00\", \"20:15\", \"20:30\", \"20:45\", \"21:00\", \"21:15\", \"21:30\", \"21:45\", \"22:00\", \"22:15\", \"22:30\", \"22:45\", \"23:00\", \"23:15\", \"23:30\", \"23:45\"], \"options\": true, \"setting\": false}, \"frostuntil\": {\"node\": \"switch\", \"type\": 6, \"name\": \"08. Toegestaan tot\", \"labels\": [\"00:00\", \"00:15\", \"00:30\", \"00:45\", \"01:00\", \"01:15\", \"01:30\", \"01:45\", \"02:00\", \"02:15\", \"02:30\", \"02:45\", \"03:00\", \"03:15\", \"03:30\", \"03:45\", \"04:00\", \"04:15\", \"04:30\", \"04:45\", \"05:00\", \"05:15\", \"05:30\", \"05:45\", \"06:00\", \"06:15\", \"06:30\", \"06:45\", \"07:00\", \"07:15\", \"07:30\", \"07:45\", \"08:00\", \"08:15\", \"08:30\", \"08:45\", \"09:00\", \"09:15\", \"09:30\", \"09:45\", \"10:00\", \"10:15\", \"10:30\", \"10:45\", \"11:00\", \"11:15\", \"11:30\", \"11:45\", \"12:00\", \"12:15\", \"12:30\", \"12:45\", \"13:00\", \"13:15\", \"13:30\", \"13:45\", \"14:00\", \"14:15\", \"14:30\", \"14:45\", \"15:00\", \"15:15\", \"15:30\", \"15:45\", \"16:00\", \"16:15\", \"16:30\", \"16:45\", \"17:00\", \"17:15\", \"17:30\", \"17:45\", \"18:00\", \"18:15\", \"18:30\", \"18:45\", \"19:00\", \"19:15\", \"19:30\", \"19:45\", \"20:00\", \"20:15\", \"20:30\", \"20:45\", \"21:00\", \"21:15\", \"21:30\", \"21:45\", \"22:00\", \"22:15\", \"22:30\", \"22:45\", \"23:00\", \"23:15\", \"23:30\", \"23:45\"], \"options\": true, \"setting\": false}, \"tmrsel\": {\"node\": \"switch\", \"type\": 6, \"name\": \"01. Timer\", \"labels\": [\"1\", \"2\", \"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\"], \"options\": true, \"setting\": false}, \"tmraction\": {\"node\": \"switch\", \"type\": 6, \"name\": \"02. Actie\", \"labels\": [\"Starten en stoppen\", \"Alleen stoppen\", \"Alleen starten\", \"Temperatuur instellen\"], \"options\": true, \"setting\": false}, \"tmrstart\": {\"node\": \"switch\", \"type\": 6, \"name\": \"03. Starttijd\", \"labels\": [\"00:00\", \"00:15\", \"00:30\", \"00:45\", \"01:00\", \"01:15\", \"01:30\", \"01:45\", \"02:00\", \"02:15\", \"02:30\", \"02:45\", \"03:00\", \"03:15\", \"03:30\", \"03:45\", \"04:00\", \"04:15\", \"04:30\", \"04:45\", \"05:00\", \"05:15\", \"05:30\", \"05:45\", \"06:00\", \"06:15\", \"06:30\", \"06:45\", \"07:00\", \"07:15\", \"07:30\", \"07:45\", \"08:00\", \"08:15\", \"08:30\", \"08:45\", \"09:00\", \"09:15\", \"09:30\", \"09:45\", \"10:00\", \"10:15\", \"10:30\", \"10:45\", \"11:00\", \"11:15\", \"11:30\", \"11:45\", \"12:00\", \"12:15\", \"12:30\", \"12:45\", \"13:00\", \"13:15\", \"13:30\", \"13:45\", \"14:00\", \"14:15\", \"14:30\", \"14:45\", \"15:00\", \"15:15\", \"15:30\", \"15:45\", \"16:00\", \"16:15\", \"16:30\", \"16:45\", \"17:00\", \"17:15\", \"17:30\", \"17:45\", \"18:00\", \"18:15\", \"18:30\", \"18:45\", \"19:00\", \"19:15\", \"19:30\", \"19:45\", \"20:00\", \"20:15\", \"20:30\", \"20:45\", \"21:00\", \"21:15\", \"21:30\", \"21:45\", \"22:00\", \"22:15\", \"22:30\", \"22:45\", \"23:00\", \"23:15\", \"23:30\", \"23:45\"], \"options\": true, \"setting\": false}, \"tmrstop\": {\"node\": \"switch\", \"type\": 6, \"name\": \"04. Stoptijd\", \"labels\": [\"00:00\", \"00:15\", \"00:30\", \"00:45\", \"01:00\", \"01:15\", \"01:30\", \"01:45\", \"02:00\", \"02:15\", \"02:30\", \"02:45\", \"03:00\", \"03:15\", \"03:30\", \"03:45\", \"04:00\", \"04:15\", \"04:30\", \"04:45\", \"05:00\", \"05:15\", \"05:30\", \"05:45\", \"06:00\", \"06:15\", \"06:30\", \"06:45\", \"07:00\", \"07:15\", \"07:30\", \"07:45\", \"08:00\", \"08:15\", \"08:30\", \"08:45\", \"09:00\", \"09:15\", \"09:30\", \"09:45\", \"10:00\", \"10:15\", \"10:30\", \"10:45\", \"11:00\", \"11:15\", \"11:30\", \"11:45\", \"12:00\", \"12:15\", \"12:30\", \"12:45\", \"13:00\", \"13:15\", \"13:30\", \"13:45\", \"14:00\", \"14:15\", \"14:30\", \"14:45\", \"15:00\", \"15:15\", \"15:30\", \"15:45\", \"16:00\", \"16:15\", \"16:30\", \"16:45\", \"17:00\", \"17:15\", \"17:30\", \"17:45\", \"18:00\", \"18:15\", \"18:30\", \"18:45\", \"19:00\", \"19:15\", \"19:30\", \"19:45\", \"20:00\", \"20:15\", \"20:30\", \"20:45\", \"21:00\", \"21:15\", \"21:30\", \"21:45\", \"22:00\", \"22:15\", \"22:30\", \"22:45\", \"23:00\", \"23:15\", \"23:30\", \"23:45\"], \"options\": true, \"setting\": false}, \"tmrdays\": {\"node\": \"switch\", \"type\": 6, \"name\": \"05. Dagen\", \"labels\": [\"Uit\", \"Eenmalig\", \"Elke dag\", \"Ma–vr\", \"Za–zo\", \"Andere dagen\"], \"options\": true, \"setting\": false}, \"tmrtemp\": {\"node\": \"switch\", \"type\": 6, \"name\": \"06. Temperatuur\", \"labels\": [\"Normale temp.\", \"8 °C\", \"9 °C\", \"10 °C\", \"11 °C\", \"12 °C\", \"13 °C\", \"14 °C\", \"15 °C\", \"16 °C\", \"17 °C\", \"18 °C\", \"19 °C\", \"20 °C\", \"21 °C\", \"22 °C\", \"23 °C\", \"24 °C\", \"25 °C\", \"Vast vermogen\"], \"options\": true, \"setting\": false}, \"tmrsave\": {\"node\": \"switch\", \"type\": 0, \"name\": \"07. Opslaan\", \"labels\": [], \"options\": true, \"setting\": false}, \"tmrstatus\": {\"node\": \"indicator\", \"type\": 0, \"name\": \"08. Status\", \"labels\": [\"Opgeslagen\", \"Niet opgeslagen\", \"Uit\", \"Lezen\", \"Overlapt timer 1\", \"Overlapt timer 2\", \"Overlapt timer 3\", \"Overlapt timer 4\", \"Overlapt timer 5\", \"Overlapt timer 6\", \"Overlapt timer 7\", \"Overlapt timer 8\", \"Overlapt timer 9\", \"Overlapt timer 10\", \"Overlapt timer 11\", \"Overlapt timer 12\", \"Overlapt timer 13\", \"Overlapt timer 14\"], \"options\": true, \"setting\": false}, \"delaystart\": {\"node\": \"switch\", \"type\": 6, \"name\": \"01. Start over\", \"labels\": [\"Uit\", \"15 min\", \"30 min\", \"45 min\", \"1 u\", \"1 u 30 min\", \"2 u\", \"2 u 30 min\", \"3 u\", \"3 u 30 min\", \"4 u\", \"5 u\", \"6 u\", \"7 u\", \"8 u\"], \"options\": true, \"setting\": false}, \"delaystop\": {\"node\": \"switch\", \"type\": 6, \"name\": \"01. Stop over\", \"labels\": [\"Uit\", \"15 min\", \"30 min\", \"45 min\", \"1 u\", \"1 u 30 min\", \"2 u\", \"2 u 30 min\", \"3 u\", \"3 u 30 min\", \"4 u\", \"5 u\", \"6 u\", \"7 u\", \"8 u\"], \"options\": true, \"setting\": false}, \"delayleft\": {\"node\": \"indicator\", \"type\": 0, \"name\": \"02. Resterend\", \"labels\": [\"0 min\"], \"options\": true, \"setting\": false}}, \"parent\": {\"options\": \"\", \"frostopen\": \"options\", \"schedopen\": \"options\", \"delayopen\": \"options\"}, \"delayMin\": [0, 15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480], \"text\": {\"frost_on\": \"aan, onder {t} °C\", \"frost_off\": \"uit\", \"next\": \"volgende {when}\", \"heater_clock\": \"kachel {time}\", \"options_frost\": \"Vorst aan\", \"start_in\": \"start over {left}\", \"stop_in\": \"stop over {left}\", \"days\": [\"ma\", \"di\", \"wo\", \"do\", \"vr\", \"za\", \"zo\"], \"h\": \"u\", \"min\": \"min\", \"timer_off\": \"uit\", \"timer_stop\": \"stop {t}\", \"timer_start\": \"start {t}\"}, \"liveNames\": true, \"liveLabels\": true}; // @build\n\nconst OUT = {};\nROLES.forEach((r, i) => { OUT[r] = i; });\nconst MQ = ROLES.length;\nconst P = 'SwitchableOutput/output_1/';\nconst GI = 'GenericInput/0/';\nconst GUARD = 30000;               // same start-up guard as \"screen -> heater\"\nconst AUTO_CLOSE = 300000;         // everything closes 5 min after the last touch\nconst ECHO_MS = 5000;              // a switch reporting a value the flow wrote this recently is an echo, not a touch\nconst DAY = 86400000;\nconst T = CONF.text || {};\nconst now = Date.now();\nconst S = flow.get('ab');          // the heater code's state: prefix, online, start time, run state\nlet O = flow.get('abo');\nif (!O) {\n    O = { open: {}, h: {}, tm: [], sel: 0, draft: null, reload: true, conflict: 0, dl: null, picked: null,\n          dtOff: null, clock: false, clockDue: true, clockAt: 0, lastTouch: 0, online: false, ticks: 0, w: {} };\n}\nconst outs = [];\nfor (let i = 0; i <= ROLES.length; i++) { outs.push([]); }\nconst has = (role) => OUT[role] !== undefined;\nconst put = (role, payload) => { if (has(role)) { outs[OUT[role]].push({ payload: payload }); } };\nconst json = (o) => ({ topic: S.prefix + '/JSONin', payload: JSON.stringify(o), qos: 0, retain: false });\nconst send = (o) => outs[MQ].push(json(o));\nconst fmt = (s, v) => String(s || '').replace(/\\{(\\w+)\\}/g, (m, k) => (v[k] === undefined ? m : v[k]));\nconst pad2 = (n) => ('0' + n).slice(-2);\nconst hhmm = (m) => pad2(Math.floor(m / 60) % 24) + ':' + pad2(m % 60);\nconst online = () => !!(S && S.online && S.prefix);\nconst guarded = () => !S || now - S.startAt < GUARD;\nconst isOpener = (role) => CONF.parent[role] !== undefined;\nconst cardOf = {};\n(CONF.cards || []).forEach((c) => c.rows.forEach((r) => { cardOf[r] = c; }));\n\n// ---- writing into the switches and indicators (only what changed) --------------------------------\nfunction write(role, key, value) {\n    if (!has(role)) { return; }\n    const w = O.w[role] || (O.w[role] = {});\n    const k = JSON.stringify(value);\n    if (w[key] === k) { return; }\n    w[key] = k;\n    const sw = CONF.rows[role].node === 'switch';\n    const o = {};\n    if (key === 'v') {\n        // Remember what was written for a few seconds: the switch reports each value back, and the report of a\n        // value already replaced (e.g. a heater setting that arrives in two messages) must not count as a touch.\n        w.hist = (w.hist || []).filter((x) => now - x.at < ECHO_MS).concat([{ v: k, at: now }]);\n        put(role, sw ? value : { Value: value });\n        return;\n    }\n    if (key === 'show') { o[sw ? P + 'Settings/ShowUIControl' : GI + 'Settings/ShowUIInput'] = value ? 2 : 0; }\n    if (key === 'name') { o[(sw ? P : GI) + 'Settings/CustomName'] = value; }\n    if (key === 'labels') { o[(sw ? P : GI) + 'Settings/Labels'] = value; }\n    put(role, o);\n}\nconst snap = (role) => { if (O.w[role]) { delete O.w[role].v; } };    // a touch not taken: put the flow's value back\n\n// A heater value in a dropdown: its entry, or (live labels) an extra entry with the exact value, so the\n// screen shows the truth (e.g. 07:10 set on the heater itself).\nfunction choose(role, idx, extra) {\n    const base = CONF.rows[role].labels;\n    const w = O.w[role] || {};\n    if (idx !== null && idx >= 0 && idx < base.length) {\n        if (CONF.liveLabels && w.labels !== undefined && w.labels !== JSON.stringify(base)) { write(role, 'labels', base); }\n        write(role, 'v', idx);\n    } else if (CONF.liveLabels && extra) {\n        write(role, 'labels', base.concat([extra]));\n        write(role, 'v', base.length);\n    } else {\n        write(role, 'v', Math.max(0, Math.min(base.length - 1, idx === null ? 0 : idx)));\n    }\n}\n\n// ---- the heater's values -----------------------------------------------------------------------------\nconst TKEYS = { TimerStart: 'start', TimerStop: 'stop', TimerDays: 'days', TimerRepeat: 'repeat', TimerTemp: 'temp', TimerMode: 'mode' };\nconst WEB_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];          // as the heater writes them; 0 = Monday\n// \"HH:MM\" (the dictionary's format). A plain number is read as minutes after midnight (format unconfirmed, T7).\nfunction minutes(v) {\n    if (typeof v === 'number') { return isFinite(v) ? Math.round(v) % 1440 : undefined; }\n    const m = String(v).match(/^\\s*(\\d{1,2}):(\\d{1,2})/);\n    if (m) { return (Number(m[1]) * 60 + Number(m[2])) % 1440; }\n    return isFinite(Number(v)) && String(v).trim() !== '' ? Math.round(Number(v)) % 1440 : undefined;\n}\nfunction parseDays(v) {\n    const s = String(v).trim();\n    if (/^next$/i.test(s)) { return { next: true, set: [] }; }\n    const set = [];\n    s.split(/[ ,]+/).forEach((d) => { const i = WEB_DAYS.indexOf(d.slice(0, 3)); if (i >= 0 && set.indexOf(i) < 0) { set.push(i); } });\n    return { next: false, set: set.sort() };\n}\nfunction timerValue(key, raw) {\n    const m = String(raw).trim().match(/^(\\d+)\\s*(.*)$/);\n    if (!m) { return; }\n    const n = Number(m[1]);\n    if (n < 1 || n > 14) { return; }\n    const t = O.tm[n - 1] || (O.tm[n - 1] = {});\n    const f = TKEYS[key];\n    if (f === 'start' || f === 'stop') { t[f] = minutes(m[2]); }\n    else if (f === 'days') { t.days = parseDays(m[2]); }\n    else { t[f] = Number(m[2]); }\n    if (known(t) && n - 1 === O.sel && (O.reload || !O.draft)) { O.draft = draftOf(t); O.reload = false; }\n}\nconst known = (t) => !!t && ['start', 'stop', 'days', 'repeat', 'temp', 'mode'].every((k) => t[k] !== undefined && t[k] === t[k]);\nfunction parseDateTime(s) {                                                    // \"D/M/YYYY HH:MM:SS\"\n    const m = String(s).match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})\\s+(\\d{1,2}):(\\d{1,2})(?::(\\d{1,2}))?/);\n    if (!m) { return null; }\n    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6] || 0)).getTime();\n}\nfunction store(k, v) {\n    if (TKEYS[k]) { timerValue(k, v); return; }\n    if (k === 'TimerConflict') { const n = parseInt(String(v).trim().split(/\\s+/).pop(), 10); O.conflict = n >= 1 && n <= 14 ? n : 0; return; }\n    if (k === 'DateTime') { const t = parseDateTime(v); if (t !== null) { O.dtOff = t - now; } return; }\n    if (k === 'Awake' || k === 'Snooze') {\n        const sec = Number(v);                         // reported in seconds (web page); sent in minutes (T1)\n        if (sec > 0) { O.dl = { kind: k, sec: sec, at: now }; }\n        else if (O.dl && O.dl.kind === k) { O.dl = null; O.picked = null; }\n        return;\n    }\n    O.h[k] = v;\n}\nconst hnum = (k) => (O.h[k] === undefined ? (S && S.h ? S.h[k] : undefined) : Number(O.h[k]));\n\n// ---- what is shown ------------------------------------------------------------------------------------\nconst runState = () => (S && S.h ? S.h.RunState : undefined);\nfunction delayLeft() {                                                         // seconds, counted on between reports\n    if (!O.dl) { return 0; }\n    return Math.max(0, O.dl.sec - (now - O.dl.at) / 1000);\n}\nfunction delayKind() {\n    if (delayLeft() > 0) { return O.dl.kind; }\n    const rs = runState();\n    return rs === undefined ? null : (rs === 0 ? 'Awake' : 'Snooze');\n}\nfunction hmText(min) {\n    if (min < 60) { return min + ' ' + T.min; }\n    return Math.floor(min / 60) + ' ' + T.h + (min % 60 ? ' ' + (min % 60) + ' ' + T.min : '');\n}\nfunction frostWindow() {\n    const a = minutes(O.h.FrostStart), b = minutes(O.h.FrostStop);\n    if (a === undefined || b === undefined || a === b) { return null; }        // the same = always allowed\n    return { from: a, until: b };\n}\nconst heaterNow = () => now + (O.dtOff === null ? 0 : O.dtOff);\nfunction draftOf(t) {\n    return { action: t.mode & 3, gpio: t.mode & 12, start: t.start, stop: t.stop, next: !!t.days.next,\n             set: t.days.set.slice(), repeat: t.repeat ? 1 : 0, temp: t.temp };\n}\nconst DAYSETS = [[], null, [0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4], [5, 6]];\nfunction daysIdx(d) {\n    if (d.next) { return 1; }\n    if (!d.set.length) { return 0; }\n    for (let i = 2; i <= 4; i++) { if (DAYSETS[i].join() === d.set.join() && d.repeat === 1) { return i; } }\n    return 5;                                                                  // another combination, set on the heater\n}\nconst dayList = (set) => set.map((i) => (T.days || WEB_DAYS)[i]).join(', ');\nfunction summary(i) {\n    const t = O.tm[i];\n    if (!known(t)) { return CONF.rows.tmrsel.labels[i]; }\n    const d = draftOf(t), di = daysIdx(d);\n    if (di === 0) { return (i + 1) + ' · ' + T.timer_off; }\n    const when = d.action === 1 ? fmt(T.timer_stop, { t: hhmm(d.stop) }) : d.action === 2 ? fmt(T.timer_start, { t: hhmm(d.start) })\n        : hhmm(d.start) + '–' + hhmm(d.stop);\n    return (i + 1) + ' · ' + when + ' ' + (di === 5 ? dayList(d.set) : CONF.rows.tmrdays.labels[di]);\n}\nfunction statusIdx() {                                     // Saved, Not saved, Off, Reading, Overlaps timer 1..14\n    if (O.conflict) { return 3 + O.conflict; }\n    const t = O.tm[O.sel];\n    if (!known(t) || !O.draft) { return 3; }\n    if (JSON.stringify(O.draft) !== JSON.stringify(draftOf(t))) { return 1; }\n    return daysIdx(O.draft) === 0 ? 2 : 0;\n}\n// Next time a timer starts the heater (on the heater's clock), e.g. \"Mon 07:00\".\nfunction nextStart() {\n    const hn = new Date(heaterNow());\n    const nowMin = ((hn.getDay() + 6) % 7) * 1440 + hn.getHours() * 60 + hn.getMinutes();\n    let best = null;\n    O.tm.forEach((t) => {\n        if (!known(t)) { return; }\n        const d = draftOf(t);\n        if (daysIdx(d) === 0 || d.action === 1 || d.action === 3) { return; }\n        const days = d.next ? [0, 1, 2, 3, 4, 5, 6] : d.set;\n        days.forEach((day) => {\n            let at = day * 1440 + d.start;\n            if (at <= nowMin) { at += 10080; }\n            if (d.next && at - nowMin > 1440) { return; }                      // once: only the next occurrence\n            if (best === null || at < best) { best = at; }\n        });\n    });\n    if (best === null) { return ''; }\n    const m = best % 10080;\n    return (T.days || WEB_DAYS)[Math.floor(m / 1440)] + ' ' + hhmm(m % 1440);\n}\nfunction cardOpen(opener) {\n    if (!online() || !O.open[opener]) { return false; }\n    const p = CONF.parent[opener];\n    return p ? cardOpen(p) : true;\n}\nfunction rowRule(role) {\n    const h = O.h, d = O.draft;\n    switch (role) {\n        case 'froston': return h.FrostOn !== undefined;\n        case 'frostmode': return h.FrostRise !== undefined;\n        case 'frosttarget': return h.FrostOn !== undefined && h.FrostRise !== undefined && Number(h.FrostRise) !== 0;\n        case 'frostmax': return h.FrostMaxHz !== undefined;\n        case 'frostsoak': return h.FrostSoak !== undefined;\n        case 'frostfrom': return h.FrostStart !== undefined && h.FrostStop !== undefined;\n        case 'frostuntil': return frostWindow() !== null;\n        case 'tmraction': case 'tmrdays': case 'tmrtemp': case 'tmrsave': return !!d;\n        case 'tmrstart': return !!d && d.action !== 1;\n        case 'tmrstop': return !!d && d.action !== 2;\n        case 'delaystart': return delayKind() === 'Awake';\n        case 'delaystop': return delayKind() === 'Snooze';\n        case 'delayleft': return delayLeft() > 0;\n        default: return true;\n    }\n}\n\nfunction render() {\n    const on = online();\n    ROLES.forEach((role) => {\n        const c = cardOf[role];\n        write(role, 'show', c ? cardOpen(c.opener) && rowRule(role) : on);\n        if (isOpener(role)) { write(role, 'v', O.open[role] ? 1 : 0); }\n    });\n    if (!on) { return; }\n    const h = O.h;\n    // Frost Mode card\n    if (h.FrostOn !== undefined) { const v = Math.round(Number(h.FrostOn)); choose('froston', v - 1, v + ' °C'); }\n    if (h.FrostRise !== undefined) {\n        const rise = Number(h.FrostRise);\n        choose('frostmode', rise > 0 ? 0 : (rise < 0 ? 1 : 2), null);\n        if (rise !== 0 && h.FrostOn !== undefined) { const t = Number(h.FrostOn) + Math.abs(rise); choose('frosttarget', t - 2, t + ' °C'); }\n    }\n    if (h.FrostMaxHz !== undefined) {\n        const lo = hnum('MinUserPower') || 8, hi = hnum('MaxUserPower') || 35;\n        const pct = hi > lo ? Math.round((Number(h.FrostMaxHz) - lo) / (hi - lo) * 100) : 100;\n        choose('frostmax', pct % 10 === 0 ? pct / 10 - 1 : null, pct + ' %');\n    }\n    if (h.FrostSoak !== undefined) {\n        const min = Math.round(Number(h.FrostSoak) / 60000);\n        choose('frostsoak', min % 5 === 0 ? min / 5 : null, min + ' min');\n    }\n    if (h.FrostStart !== undefined && h.FrostStop !== undefined) {\n        const win = frostWindow();\n        if (!win) { choose('frostfrom', 0, null); }\n        else {\n            choose('frostfrom', win.from % 15 === 0 ? win.from / 15 + 1 : null, hhmm(win.from));\n            choose('frostuntil', win.until % 15 === 0 ? win.until / 15 : null, hhmm(win.until));\n        }\n    }\n    // Schedule card\n    if (has('tmrsel')) {\n        if (CONF.liveLabels) { write('tmrsel', 'labels', CONF.rows.tmrsel.labels.map((l, i) => summary(i))); }\n        write('tmrsel', 'v', O.sel);\n        const d = O.draft;\n        if (d) {\n            write('tmraction', 'v', d.action);\n            choose('tmrstart', d.start % 15 === 0 ? d.start / 15 : null, hhmm(d.start));\n            choose('tmrstop', d.stop % 15 === 0 ? d.stop / 15 : null, hhmm(d.stop));\n            const di = daysIdx(d);\n            if (di === 5 && CONF.liveLabels) { write('tmrdays', 'labels', CONF.rows.tmrdays.labels.slice(0, 5).concat([dayList(d.set)])); }\n            write('tmrdays', 'v', di);\n            const tl = CONF.rows.tmrtemp.labels.length;                          // usual, 8..25 °C, fixed power\n            choose('tmrtemp', d.temp === 0 ? 0 : (d.temp < 0 ? tl - 1 : (d.temp >= 8 && d.temp <= 25 ? d.temp - 7 : null)), d.temp + ' °C');\n        }\n        write('tmrstatus', 'v', statusIdx());\n    }\n    // Delayed Start/Stop card\n    const left = delayLeft(), kind = delayKind();\n    const leftMin = Math.ceil(left / 60);\n    let idx = 0;\n    if (left > 0) {\n        if (O.picked && O.picked.kind === kind) { idx = O.picked.idx; }\n        else { idx = CONF.delayMin.findIndex((m) => m >= leftMin); if (idx < 0) { idx = CONF.delayMin.length - 1; } }\n    }\n    write('delaystart', 'v', kind === 'Awake' ? idx : 0);\n    write('delaystop', 'v', kind === 'Snooze' ? idx : 0);\n    if (has('delayleft') && left > 0) {\n        if (CONF.rows.delayleft.type === 0) { write('delayleft', 'labels', [hmText(leftMin)]); write('delayleft', 'v', 0); }\n        else { write('delayleft', 'v', leftMin); }\n    }\n    // Names that carry a state (live_names)\n    if (CONF.liveNames) {\n        const name = (r, extra) => { if (has(r)) { write(r, 'name', CONF.rows[r].name + (extra ? ' · ' + extra : '')); } };\n        const frostOn = hnum('FrostEnable') === 1;\n        const dtext = left > 0 ? fmt(kind === 'Awake' ? T.start_in : T.stop_in, { left: hmText(leftMin) }) : '';\n        name('options', [frostOn ? T.options_frost : '', dtext].filter((x) => x).join(' · '));\n        if (hnum('FrostEnable') !== undefined) { name('frostopen', frostOn ? fmt(T.frost_on, { t: O.h.FrostOn }) : T.frost_off); }\n        const nx = nextStart();\n        name('schedopen', nx ? fmt(T.next, { when: nx }) : '');\n        name('delayopen', left > 0 ? hmText(leftMin) : '');\n        const hn = new Date(heaterNow());\n        name('clocksync', O.dtOff === null ? '' : fmt(T.heater_clock, { time: hhmm(hn.getHours() * 60 + hn.getMinutes()) }));\n    }\n}\n\n// ---- touches -----------------------------------------------------------------------------------------\nfunction setOpen(role, on) {\n    O.open[role] = on;\n    const close = (p) => Object.keys(CONF.parent).forEach((o) => { if (CONF.parent[o] === p) { O.open[o] = false; close(o); } });\n    if (!on) { close(role); }\n    else if (CONF.parent[role]) {                                                // one detail card at a time\n        Object.keys(CONF.parent).forEach((o) => { if (o !== role && CONF.parent[o] === CONF.parent[role]) { O.open[o] = false; close(o); } });\n    }\n    if (!cardOpen('schedopen')) { dropDraft(); }\n}\nfunction dropDraft() { const t = O.tm[O.sel]; O.draft = known(t) ? draftOf(t) : null; O.conflict = 0; }\nfunction closeAll() { Object.keys(O.open).forEach((k) => { O.open[k] = false; }); dropDraft(); }\n\nfunction frostSend(o) {                     // as the heater's web page (sendFrostUpdate): wrapper, values with NVsave\n    send({ FrostCommand: 1, FrostEnable: hnum('FrostEnable') ? 1 : 0 });\n    send(Object.assign(o, { NVsave: 8861 }));\n    send({ FrostCommand: 0 });\n}\nfunction frostPick(role, v) {\n    const h = O.h, rise = Number(h.FrostRise), size = Math.abs(rise) || 4;\n    const labels = CONF.rows[role].labels;\n    if (v >= labels.length) { return false; }                                    // the extra entry: nothing to change\n    if (role === 'froston') { frostSend({ FrostOn: v + 1 }); }\n    else if (role === 'frostmode') { frostSend({ FrostRise: v === 0 ? size : (v === 1 ? -size : 0) }); }\n    else if (role === 'frosttarget') {\n        const t = v + 2, on = Number(h.FrostOn);\n        if (!(t > on) || rise === 0) { return false; }                           // the target must be above the start\n        frostSend({ FrostRise: rise < 0 ? -(t - on) : t - on });\n    } else if (role === 'frostmax') {\n        const lo = hnum('MinUserPower') || 8, hi = hnum('MaxUserPower') || 35;\n        frostSend({ FrostMaxHz: Math.round(lo + (v + 1) * 10 / 100 * (hi - lo)) });\n    } else if (role === 'frostsoak') { frostSend({ FrostSoak: v * 5 * 60000 }); }\n    else if (role === 'frostfrom') {\n        const win = frostWindow();\n        if (v === 0) { frostSend({ FrostStart: '00:00', FrostStop: '00:00' }); }    // the same = always\n        else {\n            const from = (v - 1) * 15, until = win ? win.until : (from + 720) % 1440;   // from Always: until 12 h later\n            frostSend({ FrostStart: hhmm(from), FrostStop: hhmm(until) });\n        }\n    } else if (role === 'frostuntil') {\n        const win = frostWindow();\n        if (!win) { return false; }\n        frostSend({ FrostStart: hhmm(win.from), FrostStop: hhmm(v * 15) });\n    }\n    return true;\n}\nfunction selectTimer(v) {\n    if (v < 0 || v > 13) { return false; }\n    O.sel = v; O.reload = true; O.conflict = 0;\n    const t = O.tm[v];\n    O.draft = known(t) ? draftOf(t) : null;\n    send({ TQuery: v + 1 });                                                      // read it again: it may have changed on the heater\n    return true;\n}\nfunction editDraft(role, v) {\n    const d = O.draft;\n    if (!d) { return false; }\n    const n = CONF.rows[role].labels.length;\n    if (role === 'tmraction') { if (v > 3) { return false; } d.action = v; }\n    else if (role === 'tmrstart' || role === 'tmrstop') { if (v >= 96) { return false; } d[role === 'tmrstart' ? 'start' : 'stop'] = v * 15; }\n    else if (role === 'tmrdays') {\n        if (v === 5 || v > 5) { return daysIdx(d) === 5 && v === 5; }           // Other days: only shows what the heater has\n        d.next = v === 1; d.set = v >= 2 ? DAYSETS[v].slice() : []; d.repeat = v >= 2 ? 1 : 0;\n    } else if (role === 'tmrtemp') {\n        if (v === n - 1) { return d.temp < 0; }                                  // Fixed power: only shows what the heater has\n        if (v >= n) { return false; }\n        d.temp = v === 0 ? 0 : v + 7;\n    }\n    O.conflict = 0;\n    return true;\n}\nfunction save() {\n    const d = O.draft;\n    if (!d) { return false; }\n    const n = O.sel + 1;\n    const hm = (m) => Math.floor(m / 60) + ':' + (m % 60);                        // as the heater's web page writes it\n    const days = d.next ? 'Next' : (d.set.length ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']\n        .filter((x) => d.set.indexOf(WEB_DAYS.indexOf(x)) >= 0).join(',') : 'None');\n    send({ TimerStart: n + ' ' + hm(d.start), TimerStop: n + ' ' + hm(d.stop), TimerRepeat: n + ' ' + d.repeat,\n           TimerDays: n + ' ' + days, TimerTemp: n + ' ' + d.temp, TimerMode: n + ' ' + ((d.action & 3) | (d.gpio & 12)),\n           TimerConflict: n, NVsave: 8861 });\n    send({ TQuery: n });                                                         // read back what the heater stored\n    O.tm[O.sel] = {};                                                            // \"Reading\" until it answers\n    O.reload = true; O.conflict = 0;\n    return true;\n}\nfunction delayPick(role, v) {\n    const kind = role === 'delaystart' ? 'Awake' : 'Snooze';\n    if (v < 0 || v >= CONF.delayMin.length) { return false; }\n    const o = {};\n    o[kind] = CONF.delayMin[v];                                                   // minutes, as the heater's web page sends\n    if (v === 0 && !(delayLeft() > 0)) { return false; }\n    send(o);\n    O.picked = v === 0 ? null : { kind: kind, idx: v };\n    return true;\n}\nfunction clockCheck() {\n    if (!O.clock || !online() || guarded() || !O.clockDue) { return; }\n    const gx = new Date(now);\n    if (gx.getFullYear() < 2026) { return; }                                      // the GX clock looks unset\n    if (O.dtOff === null && now - (O.onlineAt || now) < 60000) { return; }        // wait a minute for the heater's DateTime\n    O.clockDue = false; O.clockAt = now;\n    if (O.dtOff !== null && Math.abs(O.dtOff) <= 60000) { return; }               // within a minute: leave it\n    const t = new Date(now + 2000);                                               // as the web page's \"Set clock\"\n    send({ DateTime: pad2(t.getDate()) + '/' + pad2(t.getMonth() + 1) + '/' + t.getFullYear() + ' ' +\n        pad2(t.getHours()) + ':' + pad2(t.getMinutes()) + ':' + pad2(t.getSeconds()) });\n    O.dtOff = 0;\n}\n\nfunction touch(role, v) {\n    const row = CONF.rows[role];\n    if (!row || !row.options || !isFinite(v)) { return 'unknown'; }\n    if (role === 'clocksync') {                     // a setting kept by the switch itself: learned even during the guard\n        const on = v === 1;\n        if (on && !O.clock) { O.clockDue = true; }\n        O.clock = on;\n        if (on && !guarded()) { O.lastTouch = now; }\n        return on ? 'clock sync on' : 'clock sync off';\n    }\n    const w = O.w[role] || {};\n    const k = JSON.stringify(v);\n    if (w.v === k || (w.hist || []).some((x) => x.v === k && now - x.at < ECHO_MS)) { return 'echo'; }   // the switch repeats the flow\n    if (row.type === 0 && v !== 1) { return 'released'; }                         // momentary: act on the press only\n    if (guarded()) { snap(role); return 'startup guard'; }\n    if (!online()) { snap(role); return 'heater offline'; }\n    O.lastTouch = now;\n    let ok;\n    if (isOpener(role)) { setOpen(role, v === 1); ok = true; }\n    else if (/^frost/.test(role)) { ok = frostPick(role, v); }\n    else if (role === 'tmrsel') { ok = selectTimer(v); }\n    else if (role === 'tmrsave') { ok = save(); }\n    else if (/^tmr/.test(role)) { ok = editDraft(role, v); }\n    else if (/^delay(start|stop)$/.test(role)) { ok = delayPick(role, v); }\n    if (!ok && row.type !== 0) { snap(role); }\n    return ok ? 'ok' : 'not taken';\n}\n\n// ---- messages ----------------------------------------------------------------------------------------\nlet note = '';\nconst sw = String(msg.topic).match(/^ab-([a-z0-9]+)\\/(state|selected)$/);\nif (sw) {\n    note = sw[1] + ': ' + touch(sw[1], Number(msg.payload));\n} else if (msg.topic === '_tick') {\n    O.ticks += 1;\n    if (O.ticks % 4 === 0) { O.w = {}; }           // once a minute write everything again (a restarted node comes back as built)\n    if (O.open.options && now - O.lastTouch > AUTO_CLOSE) { closeAll(); note = 'closed after 5 min without a touch'; }\n    if (O.clock && now - O.clockAt > DAY) { O.clockDue = true; }\n} else {\n    const parts = String(msg.topic).split('/');\n    if (parts.length >= 2 && S && S.prefix && parts[0] === S.prefix) {\n        if (parts[1] === 'sts' && parts.length === 3) { store(parts[2], msg.payload); }\n        else if (parts[1] === 'JSONout') {\n            let o = msg.payload;\n            if (typeof o === 'string') { try { o = JSON.parse(o); } catch (e) { o = null; } }\n            if (o && typeof o === 'object') { Object.keys(o).forEach((k) => store(k, o[k])); }\n        }\n    }\n}\n\n// Online and offline, as the heater code sees it.\nconst on = online();\nif (on && !O.online) {\n    O.onlineAt = now; O.clockDue = true; O.reload = true;\n    for (let n = 1; n <= 14; n++) { send({ TQuery: n }); }                       // read the heater's timers\n}\nif (!on && O.online) {                                                           // forget everything, close every card\n    closeAll(); O.h = {}; O.tm = []; O.draft = null; O.dl = null; O.picked = null; O.dtOff = null; O.conflict = 0;\n}\nO.online = on;\nclockCheck();\nrender();\n\nflow.set('abo', O);\nnode.status({ fill: on ? 'green' : 'grey', shape: 'dot', text: note || (O.open.options ? 'options open' : (on ? 'ready' : 'heater offline')) });\nreturn outs.map((a) => (a.length ? a : null));\n",
+  "outputs": 25,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "flow.set('abo', undefined);",
   "finalize": "",
   "libs": []
  },
@@ -325,18 +421,18 @@
   "show_ui_input": 2
  },
  {
-  "id": "ab1node00000007d",
+  "id": "ab1node00000007e",
   "type": "victron-virtual-switch",
   "z": "ab1tabmain000001",
   "x": 760,
-  "y": 1290,
+  "y": 1340,
   "wires": [
    [],
    [
-    "ab1node00000000b"
+    "ab1node00000000d"
    ]
   ],
-  "name": "ab-frost",
+  "name": "ab-options",
   "outputs": 2,
   "switch_1_type": 1,
   "switch_1_min": 0,
@@ -345,7 +441,7 @@
   "switch_1_label": "",
   "switch_1_unit": "",
   "switch_1_step": 1,
-  "switch_1_customname": "04. Vorstbeveiliging",
+  "switch_1_customname": "04. Opties",
   "switch_1_group": "01. Verwarming",
   "switch_1_include_measurement": false,
   "switch_1_show_ui_input": 2,
@@ -769,6 +865,615 @@
   "range_min": "",
   "range_max": "",
   "decimals": "1",
+  "show_ui_input": 0
+ },
+ {
+  "id": "ab1node00000007f",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1390,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-frostopen",
+  "outputs": 2,
+  "switch_1_type": 1,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "01. Details vorstbeveiliging",
+  "switch_1_group": "04. Opties",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000080",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1440,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-schedopen",
+  "outputs": 2,
+  "switch_1_type": 1,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "02. Details schema",
+  "switch_1_group": "04. Opties",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000081",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1490,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-delayopen",
+  "outputs": 2,
+  "switch_1_type": 1,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "03. Details uitgestelde start/stop",
+  "switch_1_group": "04. Opties",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000082",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1540,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-clocksync",
+  "outputs": 2,
+  "switch_1_type": 1,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "04. Klok kachel gelijkzetten",
+  "switch_1_group": "04. Opties",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node00000007d",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1290,
+  "wires": [
+   [],
+   [
+    "ab1node00000000b"
+   ]
+  ],
+  "name": "ab-frost",
+  "outputs": 2,
+  "switch_1_type": 1,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "01. Vorstbeveiliging",
+  "switch_1_group": "05. Vorstbeveiliging",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000083",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1590,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-froston",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"1 °C\", \"2 °C\", \"3 °C\", \"4 °C\", \"5 °C\", \"6 °C\", \"7 °C\", \"8 °C\", \"9 °C\", \"10 °C\", \"11 °C\", \"12 °C\", \"13 °C\", \"14 °C\", \"15 °C\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "02. Start onder",
+  "switch_1_group": "05. Vorstbeveiliging",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000084",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1640,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-frostmode",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"Stoppen bij doel\", \"Doel vasthouden\", \"Normale temp. vasthouden\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "03. Na de start",
+  "switch_1_group": "05. Vorstbeveiliging",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000085",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1690,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-frosttarget",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"2 °C\", \"3 °C\", \"4 °C\", \"5 °C\", \"6 °C\", \"7 °C\", \"8 °C\", \"9 °C\", \"10 °C\", \"11 °C\", \"12 °C\", \"13 °C\", \"14 °C\", \"15 °C\", \"16 °C\", \"17 °C\", \"18 °C\", \"19 °C\", \"20 °C\", \"21 °C\", \"22 °C\", \"23 °C\", \"24 °C\", \"25 °C\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "04. Doel",
+  "switch_1_group": "05. Vorstbeveiliging",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000086",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1740,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-frostmax",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"10 %\", \"20 %\", \"30 %\", \"40 %\", \"50 %\", \"60 %\", \"70 %\", \"80 %\", \"90 %\", \"100 %\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "05. Max. vermogen",
+  "switch_1_group": "05. Vorstbeveiliging",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000087",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1790,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-frostsoak",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"Uit\", \"5 min\", \"10 min\", \"15 min\", \"20 min\", \"25 min\", \"30 min\", \"35 min\", \"40 min\", \"45 min\", \"50 min\", \"55 min\", \"60 min\", \"65 min\", \"70 min\", \"75 min\", \"80 min\", \"85 min\", \"90 min\", \"95 min\", \"100 min\", \"105 min\", \"110 min\", \"115 min\", \"120 min\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "06. Nadraaitijd",
+  "switch_1_group": "05. Vorstbeveiliging",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000088",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1840,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-frostfrom",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"Altijd\", \"00:00\", \"00:15\", \"00:30\", \"00:45\", \"01:00\", \"01:15\", \"01:30\", \"01:45\", \"02:00\", \"02:15\", \"02:30\", \"02:45\", \"03:00\", \"03:15\", \"03:30\", \"03:45\", \"04:00\", \"04:15\", \"04:30\", \"04:45\", \"05:00\", \"05:15\", \"05:30\", \"05:45\", \"06:00\", \"06:15\", \"06:30\", \"06:45\", \"07:00\", \"07:15\", \"07:30\", \"07:45\", \"08:00\", \"08:15\", \"08:30\", \"08:45\", \"09:00\", \"09:15\", \"09:30\", \"09:45\", \"10:00\", \"10:15\", \"10:30\", \"10:45\", \"11:00\", \"11:15\", \"11:30\", \"11:45\", \"12:00\", \"12:15\", \"12:30\", \"12:45\", \"13:00\", \"13:15\", \"13:30\", \"13:45\", \"14:00\", \"14:15\", \"14:30\", \"14:45\", \"15:00\", \"15:15\", \"15:30\", \"15:45\", \"16:00\", \"16:15\", \"16:30\", \"16:45\", \"17:00\", \"17:15\", \"17:30\", \"17:45\", \"18:00\", \"18:15\", \"18:30\", \"18:45\", \"19:00\", \"19:15\", \"19:30\", \"19:45\", \"20:00\", \"20:15\", \"20:30\", \"20:45\", \"21:00\", \"21:15\", \"21:30\", \"21:45\", \"22:00\", \"22:15\", \"22:30\", \"22:45\", \"23:00\", \"23:15\", \"23:30\", \"23:45\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "07. Toegestaan vanaf",
+  "switch_1_group": "05. Vorstbeveiliging",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000089",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1890,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-frostuntil",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"00:00\", \"00:15\", \"00:30\", \"00:45\", \"01:00\", \"01:15\", \"01:30\", \"01:45\", \"02:00\", \"02:15\", \"02:30\", \"02:45\", \"03:00\", \"03:15\", \"03:30\", \"03:45\", \"04:00\", \"04:15\", \"04:30\", \"04:45\", \"05:00\", \"05:15\", \"05:30\", \"05:45\", \"06:00\", \"06:15\", \"06:30\", \"06:45\", \"07:00\", \"07:15\", \"07:30\", \"07:45\", \"08:00\", \"08:15\", \"08:30\", \"08:45\", \"09:00\", \"09:15\", \"09:30\", \"09:45\", \"10:00\", \"10:15\", \"10:30\", \"10:45\", \"11:00\", \"11:15\", \"11:30\", \"11:45\", \"12:00\", \"12:15\", \"12:30\", \"12:45\", \"13:00\", \"13:15\", \"13:30\", \"13:45\", \"14:00\", \"14:15\", \"14:30\", \"14:45\", \"15:00\", \"15:15\", \"15:30\", \"15:45\", \"16:00\", \"16:15\", \"16:30\", \"16:45\", \"17:00\", \"17:15\", \"17:30\", \"17:45\", \"18:00\", \"18:15\", \"18:30\", \"18:45\", \"19:00\", \"19:15\", \"19:30\", \"19:45\", \"20:00\", \"20:15\", \"20:30\", \"20:45\", \"21:00\", \"21:15\", \"21:30\", \"21:45\", \"22:00\", \"22:15\", \"22:30\", \"22:45\", \"23:00\", \"23:15\", \"23:30\", \"23:45\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "08. Toegestaan tot",
+  "switch_1_group": "05. Vorstbeveiliging",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node00000008a",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1940,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-tmrsel",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"1\", \"2\", \"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "01. Timer",
+  "switch_1_group": "06. Schema",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node00000008b",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 1990,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-tmraction",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"Starten en stoppen\", \"Alleen stoppen\", \"Alleen starten\", \"Temperatuur instellen\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "02. Actie",
+  "switch_1_group": "06. Schema",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node00000008c",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 2040,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-tmrstart",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"00:00\", \"00:15\", \"00:30\", \"00:45\", \"01:00\", \"01:15\", \"01:30\", \"01:45\", \"02:00\", \"02:15\", \"02:30\", \"02:45\", \"03:00\", \"03:15\", \"03:30\", \"03:45\", \"04:00\", \"04:15\", \"04:30\", \"04:45\", \"05:00\", \"05:15\", \"05:30\", \"05:45\", \"06:00\", \"06:15\", \"06:30\", \"06:45\", \"07:00\", \"07:15\", \"07:30\", \"07:45\", \"08:00\", \"08:15\", \"08:30\", \"08:45\", \"09:00\", \"09:15\", \"09:30\", \"09:45\", \"10:00\", \"10:15\", \"10:30\", \"10:45\", \"11:00\", \"11:15\", \"11:30\", \"11:45\", \"12:00\", \"12:15\", \"12:30\", \"12:45\", \"13:00\", \"13:15\", \"13:30\", \"13:45\", \"14:00\", \"14:15\", \"14:30\", \"14:45\", \"15:00\", \"15:15\", \"15:30\", \"15:45\", \"16:00\", \"16:15\", \"16:30\", \"16:45\", \"17:00\", \"17:15\", \"17:30\", \"17:45\", \"18:00\", \"18:15\", \"18:30\", \"18:45\", \"19:00\", \"19:15\", \"19:30\", \"19:45\", \"20:00\", \"20:15\", \"20:30\", \"20:45\", \"21:00\", \"21:15\", \"21:30\", \"21:45\", \"22:00\", \"22:15\", \"22:30\", \"22:45\", \"23:00\", \"23:15\", \"23:30\", \"23:45\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "03. Starttijd",
+  "switch_1_group": "06. Schema",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node00000008d",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 2090,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-tmrstop",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"00:00\", \"00:15\", \"00:30\", \"00:45\", \"01:00\", \"01:15\", \"01:30\", \"01:45\", \"02:00\", \"02:15\", \"02:30\", \"02:45\", \"03:00\", \"03:15\", \"03:30\", \"03:45\", \"04:00\", \"04:15\", \"04:30\", \"04:45\", \"05:00\", \"05:15\", \"05:30\", \"05:45\", \"06:00\", \"06:15\", \"06:30\", \"06:45\", \"07:00\", \"07:15\", \"07:30\", \"07:45\", \"08:00\", \"08:15\", \"08:30\", \"08:45\", \"09:00\", \"09:15\", \"09:30\", \"09:45\", \"10:00\", \"10:15\", \"10:30\", \"10:45\", \"11:00\", \"11:15\", \"11:30\", \"11:45\", \"12:00\", \"12:15\", \"12:30\", \"12:45\", \"13:00\", \"13:15\", \"13:30\", \"13:45\", \"14:00\", \"14:15\", \"14:30\", \"14:45\", \"15:00\", \"15:15\", \"15:30\", \"15:45\", \"16:00\", \"16:15\", \"16:30\", \"16:45\", \"17:00\", \"17:15\", \"17:30\", \"17:45\", \"18:00\", \"18:15\", \"18:30\", \"18:45\", \"19:00\", \"19:15\", \"19:30\", \"19:45\", \"20:00\", \"20:15\", \"20:30\", \"20:45\", \"21:00\", \"21:15\", \"21:30\", \"21:45\", \"22:00\", \"22:15\", \"22:30\", \"22:45\", \"23:00\", \"23:15\", \"23:30\", \"23:45\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "04. Stoptijd",
+  "switch_1_group": "06. Schema",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node00000008e",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 2140,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-tmrdays",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"Uit\", \"Eenmalig\", \"Elke dag\", \"Ma–vr\", \"Za–zo\", \"Andere dagen\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "05. Dagen",
+  "switch_1_group": "06. Schema",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node00000008f",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 2190,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-tmrtemp",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"Normale temp.\", \"8 °C\", \"9 °C\", \"10 °C\", \"11 °C\", \"12 °C\", \"13 °C\", \"14 °C\", \"15 °C\", \"16 °C\", \"17 °C\", \"18 °C\", \"19 °C\", \"20 °C\", \"21 °C\", \"22 °C\", \"23 °C\", \"24 °C\", \"25 °C\", \"Vast vermogen\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "06. Temperatuur",
+  "switch_1_group": "06. Schema",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000090",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 2240,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-tmrsave",
+  "outputs": 2,
+  "switch_1_type": 0,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "07. Opslaan",
+  "switch_1_group": "06. Schema",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000091",
+  "type": "victron-virtual-indicator",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 2290,
+  "wires": [
+   []
+  ],
+  "name": "ab-tmrstatus",
+  "customname": "08. Status",
+  "group": "06. Schema",
+  "indicator_type": 0,
+  "unit": "",
+  "labels": "Opgeslagen,Niet opgeslagen,Uit,Lezen,Overlapt timer 1,Overlapt timer 2,Overlapt timer 3,Overlapt timer 4,Overlapt timer 5,Overlapt timer 6,Overlapt timer 7,Overlapt timer 8,Overlapt timer 9,Overlapt timer 10,Overlapt timer 11,Overlapt timer 12,Overlapt timer 13,Overlapt timer 14",
+  "primary_label": "Toestand",
+  "range_min": "",
+  "range_max": "",
+  "decimals": "",
+  "show_ui_input": 0
+ },
+ {
+  "id": "ab1node000000092",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 2340,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-delaystart",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"Uit\", \"15 min\", \"30 min\", \"45 min\", \"1 u\", \"1 u 30 min\", \"2 u\", \"2 u 30 min\", \"3 u\", \"3 u 30 min\", \"4 u\", \"5 u\", \"6 u\", \"7 u\", \"8 u\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "01. Start over",
+  "switch_1_group": "07. Uitgestelde start/stop",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000093",
+  "type": "victron-virtual-switch",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 2390,
+  "wires": [
+   [],
+   [
+    "ab1node00000000d"
+   ]
+  ],
+  "name": "ab-delaystop",
+  "outputs": 2,
+  "switch_1_type": 6,
+  "switch_1_min": 0,
+  "switch_1_max": "",
+  "switch_1_initial": 0,
+  "switch_1_label": "[\"Uit\", \"15 min\", \"30 min\", \"45 min\", \"1 u\", \"1 u 30 min\", \"2 u\", \"2 u 30 min\", \"3 u\", \"3 u 30 min\", \"4 u\", \"5 u\", \"6 u\", \"7 u\", \"8 u\"]",
+  "switch_1_unit": "",
+  "switch_1_step": 1,
+  "switch_1_customname": "01. Stop over",
+  "switch_1_group": "07. Uitgestelde start/stop",
+  "switch_1_include_measurement": false,
+  "switch_1_show_ui_input": 0,
+  "switch_1_passthrough_mode": "auto_only"
+ },
+ {
+  "id": "ab1node000000094",
+  "type": "victron-virtual-indicator",
+  "z": "ab1tabmain000001",
+  "x": 760,
+  "y": 2440,
+  "wires": [
+   []
+  ],
+  "name": "ab-delayleft",
+  "customname": "02. Resterend",
+  "group": "07. Uitgestelde start/stop",
+  "indicator_type": 0,
+  "unit": "min",
+  "labels": "0 min",
+  "primary_label": "Tijd",
+  "range_min": "",
+  "range_max": "",
+  "decimals": "0",
   "show_ui_input": 0
  },
  {
