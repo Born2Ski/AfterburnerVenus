@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Afterburner Switch Pane</title>
+<!-- GENERATED from design/mockup.template.html by flows/build_flows.py. Edit the template or flows/layout.json, not the output. -->
+<style>
+:root {
+  --page: #f4f3ef; --ink: #1d1d1b; --ink-dim: #64635f; --panel: #ffffff; --line: #dedcd6; --accent: #387dc5;
+  --scr-bg: #000; --scr-ink: #f2f2f2; --scr-dim: #8c8c8c; --card: #161616; --box: #222;
+  --ctl-bg: #0e1c36; --ctl-on: #3a6cb5; --ctl-border: #4a7fd0;
+  --t-cold: #1d2a5c; --t-hot: #5c2233; --t-cold-b: #4f7fd6; --t-hot-b: #c8545c;
+}
+.light-screen {
+  --scr-bg: #e6e5e1; --scr-ink: #1d1d1b; --scr-dim: #64635f; --card: #ffffff; --box: #f0efeb;
+  --ctl-bg: #bbcee0; --ctl-on: #387dc5; --ctl-border: #387dc5;
+  --t-cold: #5991ce; --t-hot: #d66a67; --t-cold-b: #5991ce; --t-hot-b: #d66a67;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --page: #121212; --ink: #ececec; --ink-dim: #a0a0a0; --panel: #1c1c1c; --line: #333; }
+}
+:root[data-theme="dark"] { --page: #121212; --ink: #ececec; --ink-dim: #a0a0a0; --panel: #1c1c1c; --line: #333; }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header.page { padding: 20px 16px 8px; max-width: 1240px; margin: 0 auto; }
+header.page h1 { margin: 0 0 4px; font-size: 22px; }
+header.page p { margin: 0; color: var(--ink-dim); max-width: 860px; }
+.wrap { display: flex; gap: 20px; align-items: flex-start; padding: 12px 16px 32px; max-width: 1240px; margin: 0 auto; flex-wrap: wrap; }
+.device { flex: 0 1 820px; min-width: 0; }
+.fit { width: 100%; overflow: hidden; }
+.caption { color: var(--ink-dim); font-size: 13px; margin: 8px 2px 0; }
+aside.panel { flex: 1 1 300px; min-width: 280px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+aside.panel h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-dim); margin: 14px 0 8px; }
+aside.panel h2:first-child { margin-top: 0; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.btns button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--page); color: var(--ink); cursor: pointer; }
+.btns button:hover { border-color: var(--accent); }
+label.opt { display: flex; gap: 8px; align-items: center; margin: 4px 0; font-size: 14px; cursor: pointer; }
+.sim-state { font-size: 13px; color: var(--ink-dim); margin-top: 6px; }
+#log { list-style: none; margin: 0; padding: 0; font: 12px/1.5 ui-monospace, Menlo, monospace; max-height: 260px; overflow: auto; border-top: 1px solid var(--line); }
+#log li { padding: 3px 0; border-bottom: 1px solid var(--line); word-break: break-all; }
+#log .t { color: var(--ink-dim); margin-right: 6px; }
+#log .send { color: var(--accent); }
+#log .skip { color: var(--ink-dim); }
+
+/* ---- the 800x480 screen ---------------------------------------------------------------------------- */
+.screen { width: 800px; height: 480px; background: var(--scr-bg); color: var(--scr-ink); position: relative; overflow: hidden;
+  border-radius: 6px; box-shadow: 0 0 0 10px #0b0b0b, 0 6px 24px 10px rgba(0,0,0,.25); transform-origin: top left; margin: 10px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; }
+.topbar { height: 46px; display: flex; align-items: center; justify-content: center; position: relative; font-size: 22px; }
+.topbar .pane-icon { position: absolute; left: 18px; top: 11px; width: 26px; height: 24px; display: grid; gap: 3px; }
+.topbar .pane-icon i { display: block; background: var(--ctl-on); border-radius: 3px; }
+.topbar .wifi { margin-left: 18px; font-size: 16px; color: var(--scr-ink); opacity: .9; }
+.cards { position: absolute; left: 0; right: 0; top: 46px; bottom: 0; display: flex; gap: 10px; padding: 4px 8px 8px; overflow-x: auto; overflow-y: hidden; }
+.card { flex: 0 0 386px; background: var(--card); border-radius: 12px; padding: 12px 18px 0; display: flex; flex-direction: column; min-height: 0; }
+.card.preview { outline: 2px dashed #b08a2e; outline-offset: -2px; }
+.card h3 { margin: 2px 0 10px; font-size: 17px; font-weight: 500; display: flex; align-items: center; gap: 10px; }
+.card h3 .dev { width: 12px; height: 20px; border: 2px solid var(--scr-dim); border-radius: 4px; position: relative; }
+.card h3 .dev::after { content: ""; position: absolute; left: 2px; bottom: 2px; width: 4px; height: 4px; border-radius: 2px; background: var(--scr-dim); }
+.card .body { overflow-y: auto; flex: 1; padding-bottom: 10px; scrollbar-width: thin; }
+.row { margin-bottom: 12px; }
+.row .name { display: flex; justify-content: space-between; font-size: 16px; margin-bottom: 6px; }
+.row .name .val { color: var(--scr-dim); }
+.ctl { height: 40px; border-radius: 8px; position: relative; overflow: hidden; }
+.toggle { display: flex; border: 2px solid var(--ctl-border); background: var(--ctl-bg); }
+.toggle div { flex: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; color: var(--scr-ink); }
+.toggle div.on { background: var(--ctl-on); color: #fff; }
+.toggle div + div { border-left: 1px solid var(--ctl-border); }
+.temp { border: 2px solid transparent; cursor: pointer; touch-action: none;
+  background: linear-gradient(90deg, var(--t-cold), var(--t-hot)) padding-box, linear-gradient(90deg, var(--t-cold-b), var(--t-hot-b)) border-box; color: #fff; }
+.temp .lbl { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 15px; }
+.temp .lbl.l { left: 10px; } .temp .lbl.r { right: 10px; }
+.temp .track { position: absolute; left: 52px; right: 52px; top: 0; bottom: 0;
+  background: radial-gradient(circle, rgba(255,255,255,.85) 1.3px, transparent 1.6px) 0 50% / 9px 9px repeat-x; }
+.temp .thumb, .slider .thumb { position: absolute; top: 6px; bottom: 6px; width: 4px; margin-left: -2px; border-radius: 2px; background: #fff; }
+.slider { border: 2px solid var(--ctl-border); background: var(--ctl-bg); cursor: pointer; touch-action: none; }
+.slider .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ctl-on); }
+.dropdown { border: 2px solid var(--ctl-border); background: var(--ctl-bg); display: flex; align-items: center; padding: 0 12px; cursor: pointer; font-size: 16px; justify-content: space-between; }
+.dropdown::after { content: "▾"; color: var(--scr-dim); }
+.press { border: 2px solid var(--ctl-border); background: var(--ctl-bg); display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; }
+.box { height: 46px; border-radius: 8px; background: var(--box); display: flex; justify-content: space-between; align-items: center; padding: 0 16px; }
+.box .k { color: var(--scr-dim); font-size: 17px; }
+.box .v { font-size: 19px; }
+.menu[hidden] { display: none; }
+.menu { position: absolute; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 5; }
+.menu .sheet { background: var(--card); border-radius: 12px; min-width: 300px; max-height: 440px; overflow-y: auto; padding: 8px 0; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+.card.wide { flex-basis: 760px; }
+.card .body.two-col { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, auto); grid-auto-flow: column; column-gap: 24px; align-content: start; }
+.menu .sheet div { padding: 12px 20px; font-size: 17px; cursor: pointer; }
+.menu .sheet div.sel { color: var(--ctl-on); font-weight: 600; }
+.menu .sheet div:hover { background: var(--box); }
+.empty { color: var(--scr-dim); font-size: 15px; padding: 40px 10px; text-align: center; width: 100%; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Afterburner on the Switch pane: mockup</h1>
+  <p>An approximation of the Venus OS New UI at 800×480, built from <code>flows/layout.json</code>. The behaviour is the <strong>real flow code</strong> driven by the heater simulator, so what happens here is what the flow will do. Colours, spacing and how many rows fit are estimates from your screenshot and Victron's node previews; the Pi has the final say. The 30-second start-up guard is skipped here.</p>
+</header>
+
+<div class="wrap">
+  <section class="device">
+    <div class="fit" id="fit">
+      <div class="screen" id="screen">
+        <div class="topbar">
+          <div class="pane-icon"><i></i><i></i></div>
+          <span id="clock">--:--</span><span class="wifi">◠</span>
+        </div>
+        <div class="cards" id="cards"></div>
+        <div class="menu" id="menu" hidden><div class="sheet" id="sheet"></div></div>
+      </div>
+    </div>
+    <p class="caption">Tap and drag the controls as you would on the touchscreen. Scroll sideways (trackpad or shift + mouse wheel) for the next card; a card scrolls up and down when its rows don't fit.</p>
+  </section>
+
+  <aside class="panel">
+    <h2>Simulated heater</h2>
+    <div class="btns">
+      <button data-sim="online">Power on</button>
+      <button data-sim="offline">Power loss</button>
+      <button data-sim="fault">Fault E-08</button>
+      <button data-sim="lowvolt">Low voltage</button>
+      <button data-sim="normalvolt">Normal voltage</button>
+    </div>
+    <div class="sim-state" id="simState"></div>
+
+    <h2>Options cards (plan §4.3)</h2>
+    <p class="sim-state">Turn on <b>04. Options</b> on the Heating card. Its card has three on/off switches that open the Frost Mode, Schedule or Delayed Start/Stop card (one at a time), and Sync Heater Clock. Everything closes 5 minutes after the last touch and while the heater is offline. The pretend heater keeps the frost settings, the 14 timers, the countdown and a clock 7 minutes slow.</p>
+    <div class="btns"><button data-sim="delayend">Delay: skip to the last minute</button></div>
+
+    <h2>Compare options (preview only)</h2>
+    <label class="opt"><input type="checkbox" id="optNumbers" checked> Number prefixes on cards and rows</label>
+    <label class="opt"><input type="checkbox" id="optRoomInTarget"> Cabin temperature inside the Heat Target row</label>
+    <label class="opt"><input type="checkbox" id="optFuelCard"> Show the Phase 2 fuel card (static)</label>
+    <label class="opt"><input type="checkbox" id="optLight"> Light theme on the screen</label>
+
+    <h2>What the flow does</h2>
+    <ul id="log"></ul>
+  </aside>
+</div>
+
+<script>
+const DATA = /*@DATA@*/null;
+const P = 'SwitchableOutput/output_1/';
+
+// ---------- tiny Node-RED stand-in ---------------------------------------------------------------
+function ctx() { const m = {}; return { get: (k) => m[k], set: (k, v) => { m[k] = v; } }; }
+const flowCtx = ctx(), heaterCtx = ctx(), uiCtx = ctx(), simCtx = ctx(), optCtx = ctx();
+const mk = (src) => new Function('msg', 'flow', 'context', 'node', 'setTimeout', 'clearTimeout', 'Date', src);
+const fnHeater = mk(DATA.src.fromHeater), fnUi = mk(DATA.src.uiToHeater), fnSim = mk(DATA.src.simulator);
+const fnOpt = DATA.src.options ? mk(DATA.src.options) : null;
+
+const logEl = document.getElementById('log');
+function log(text, cls) {
+  const li = document.createElement('li');
+  const t = new Date().toTimeString().slice(0, 8);
+  li.innerHTML = '<span class="t">' + t + '</span><span class="' + (cls || '') + '"></span>';
+  li.lastChild.textContent = text;
+  logEl.prepend(li);
+  while (logEl.children.length > 80) { logEl.lastChild.remove(); }
+}
+
+// Broker: route a published message to whoever subscribed.
+function publish(m, fromFlow) {
+  if (fromFlow) { log('→ ' + m.topic + '  ' + m.payload, 'send'); }
+  setTimeout(() => {
+    const t = String(m.topic);
+    if (/^AfterburnerSIM\/(cmd\/|JSONin$)/.test(t)) { runSim({ topic: t, payload: m.payload }); }
+    if (/^[^/]+\/(status|sts\/.+|JSONout)$/.test(t)) {      // the mqtt-in nodes feed both functions
+      runHeater({ topic: t, payload: m.payload, retain: false });
+      runOpt({ topic: t, payload: m.payload, retain: false });
+    }
+  }, 30);
+}
+
+function deliver(result, handlers) {
+  if (!result) { return; }
+  result.forEach((port, i) => {
+    if (!port) { return; }
+    (Array.isArray(port) ? port : [port]).forEach((m) => m && handlers(i, m));
+  });
+}
+
+const heaterNode = { status: () => {}, send: () => {} };
+function runHeater(m) {
+  const r = fnHeater(m, flowCtx, heaterCtx, heaterNode, setTimeout, clearTimeout, Date);
+  deliver(r, (i, msg) => {
+    if (i < DATA.roleOrder.length) { toWidget(DATA.roleOrder[i], msg.payload); } else { publish(msg, true); }
+  });
+  render();
+}
+
+const uiNode = {
+  status: (s) => { if (s && s.text && s.text.indexOf('ignored') === 0) { log('screen → heater: ' + s.text, 'skip'); } },
+  send: (a) => { if (a[0]) { [].concat(a[0]).forEach((m) => publish(m, true)); } if (a[1]) { runHeater(a[1]); } }
+};
+function runUi(m) { fnUi(m, flowCtx, uiCtx, uiNode, setTimeout, clearTimeout, Date); }
+
+const optNode = {
+  status: (s) => { if (s && s.text && /: (startup guard|heater offline|not taken)$|closed after/.test(s.text)) { log('options: ' + s.text, 'skip'); } },
+  send: () => {}
+};
+function runOpt(m) {
+  if (!fnOpt) { return; }
+  const r = fnOpt(m, flowCtx, optCtx, optNode, setTimeout, clearTimeout, Date);
+  deliver(r, (i, msg) => {
+    if (i < DATA.optOrder.length) { toWidget(DATA.optOrder[i], msg.payload); } else { publish(msg, true); }
+  });
+  render();
+}
+
+const simEl = document.getElementById('simState');
+const simNode = { status: (s) => { simEl.textContent = 'Heater: ' + (s && s.text ? s.text : ''); }, send: () => {} };
+function runSim(m) {
+  const r = fnSim(m, flowCtx, simCtx, simNode, setTimeout, clearTimeout, Date);
+  deliver(r, (i, msg) => publish(msg, false));
+}
+
+// ---------- the virtual switch / indicator nodes -------------------------------------------------
+const rowsByRole = {};
+DATA.layout.cards.forEach((c) => c.rows.forEach((r) => { rowsByRole[r.role] = r; }));
+const W = {};
+Object.values(rowsByRole).forEach((r) => {
+  W[r.role] = {
+    value: r.node === 'switch' ? (r.type === 6 || r.type === 1 ? 0 : (r.initial !== undefined ? r.initial : 0)) : null,
+    settings: { ShowUIControl: r.hidden_at_start ? 0 : 2, DimmingMin: r.min, DimmingMax: r.max, StepSize: r.step,
+                ShowUIInput: r.node === 'indicator' ? (r.source === 'status' ? 2 : 0) : undefined },   // as built
+    measurement: null
+  };
+});
+const outTopic = { 0: 'state', 1: 'state', 3: 'temperature', 6: 'selected', 7: 'value' };
+
+// A value change on a switch (from the flow or from a tap) is reported on its output, as the real node does.
+function setSwitch(role, v) {
+  const w = W[role];
+  if (w.value === v) { return; }
+  w.value = v;
+  const r = rowsByRole[role];
+  const run = r.logic === 'options' ? runOpt : runUi;               // the function the switch is wired to
+  setTimeout(() => run({ topic: 'ab-' + role + '/' + outTopic[r.type], payload: v }), 0);
+}
+function toWidget(role, p) {
+  const w = W[role], r = rowsByRole[role];
+  if (r.node === 'indicator') {
+    if (p !== null && typeof p === 'object') {
+      if ('Value' in p) { w.value = p.Value; }
+      Object.keys(p).forEach((k) => { if (k !== 'Value') { w.settings[k.split('/').pop()] = p[k]; } });   // Show, name, labels
+    } else { w.value = p; }
+    return;
+  }
+  if (p === null || typeof p !== 'object') { setSwitch(role, p); return; }
+  Object.keys(p).forEach((k) => {
+    if (/\/(State|Dimming)$/.test(k)) { setSwitch(role, p[k]); }
+    else if (/\/Measurement$/.test(k)) { w.measurement = p[k]; }
+    else { w.settings[k.split('/').pop()] = p[k]; }
+  });
+}
+
+// ---------- rendering ----------------------------------------------------------------------------
+const opt = { numbers: true, roomInTarget: DATA.layout.target_shows_room, fuelCard: false };
+document.getElementById('optRoomInTarget').checked = opt.roomInTarget;
+const strip = (s) => (opt.numbers ? s : s.replace(/^\d\d\. /, ''));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (v, d) => Number(v).toFixed(d === undefined ? 1 : d);
+let drag = null;
+
+function rowHtml(r) {
+  const w = W[r.role];
+  const name = esc(strip(w.settings.CustomName || r.display));         // the flow may add a state to the name
+  const labels = w.settings.Labels || r.labels;                         // ... and rewrite the labels
+  if (r.node === 'switch') {
+    if (w.settings.ShowUIControl === 0) { return ''; }
+    if (r.type === 1) {
+      return '<div class="row"><div class="name">' + name + '</div><div class="ctl toggle" data-role="' + r.role + '">' +
+        '<div data-v="0" class="' + (w.value ? '' : 'on') + '">Off</div><div data-v="1" class="' + (w.value ? 'on' : '') + '">On</div></div></div>';
+    }
+    const lo = Number(w.settings.DimmingMin), hi = Number(w.settings.DimmingMax);
+    const frac = hi > lo ? Math.max(0, Math.min(1, (w.value - lo) / (hi - lo))) : 0;
+    if (r.type === 3) {
+      const room = w.measurement !== null && w.measurement !== undefined ? w.measurement : (rowsByRole.room ? W.room.value : null);
+      let val = fmt(w.value, 1) + '°C';
+      if (opt.roomInTarget && room !== null && room !== undefined) { val = fmt(w.value, 1) + '/' + fmt(room, 1) + '°C'; }
+      return '<div class="row"><div class="name">' + name + '<span class="val">' + val + '</span></div>' +
+        '<div class="ctl temp" data-role="' + r.role + '"><span class="lbl l">Min</span><span class="lbl r">Max</span>' +
+        '<div class="track"><div class="thumb" style="left:' + (frac * 100) + '%"></div></div></div></div>';
+    }
+    if (r.type === 7) {
+      return '<div class="row"><div class="name">' + name + '<span class="val">' + Math.round(w.value) + ' ' + esc(r.unit || '') + '</span></div>' +
+        '<div class="ctl slider" data-role="' + r.role + '"><div class="fill" style="width:' + (frac * 100) + '%"></div>' +
+        '<div class="thumb" style="left:' + (frac * 100) + '%"></div></div></div>';
+    }
+    if (r.type === 6) {
+      return '<div class="row"><div class="name">' + name + '</div><div class="ctl dropdown" data-role="' + r.role + '">' +
+        esc(labels[w.value] !== undefined ? labels[w.value] : '') + '</div></div>';
+    }
+    if (r.type === 0) {                                                   // momentary: a button
+      return '<div class="row"><div class="name">' + name + '</div><div class="ctl press" data-press="' + r.role + '">Press</div></div>';
+    }
+    return '';
+  }
+  if (w.settings.ShowUIInput === 0) { return ''; }            // the row's own "Show" setting, as on the GX
+  if (w.value === null || w.value === undefined) { return ''; }
+  let k, v, cls = '';
+  if (r.type === 0) {
+    k = r.primary || 'State';
+    v = labels[w.value] !== undefined ? labels[w.value] : String(w.value);
+    if (v.charAt(0) === '/') { v = v.charAt(1).toUpperCase() + v.slice(2); }   // reserved words such as /open, /on (the GUI translates them)
+  } else if (r.unit === '/Temperature') {
+    k = 'Temperature'; v = fmt(w.value, r.decimals) + '°C';
+  } else {
+    k = r.primary || 'Value'; v = fmt(w.value, r.decimals) + (r.unit ? ' ' + r.unit : '');
+  }
+  return '<div class="row"><div class="name">' + name + '</div><div class="box"><span class="k">' + esc(k) +
+    '</span><span class="v ' + cls + '">' + esc(v) + '</span></div></div>';
+}
+
+function fuelCardHtml() {
+  const n = (i, s) => esc(opt.numbers ? ('0' + i + '. ' + s) : s);
+  const box = (i, name, k, v) => '<div class="row"><div class="name">' + n(i, name) + '</div><div class="box"><span class="k">' + k + '</span><span class="v">' + v + '</span></div></div>';
+  const no = ('0' + (DATA.layout.cards.length + 1)).slice(-2);
+  return '<div class="card preview"><h3><span class="dev"></span>' + esc(strip(no + '. Heater fuel')) + '</h3><div class="body">' +
+    box(1, 'Fuel Since Reset', 'Volume', '3.42 L') + box(2, 'Fuel Total', 'Volume', '128.6 L') + box(3, 'Fuel Tank', 'State', 'OK') +
+    '<div class="row"><div class="name">' + n(4, 'Reset Fuel Gauge') + '</div><div class="ctl press">Press</div></div></div></div>';
+}
+
+const cardsEl = document.getElementById('cards');
+function render() {
+  if (drag) { return; }                       // don't redraw under a finger
+  let html = '';
+  DATA.layout.cards.forEach((c) => {
+    if (c.hidden) { return; }                 // built on the Pi, not shown on the Switch pane
+    const parts = c.rows.map(rowHtml).filter((x) => x);
+    const wide = parts.length > 4;                // a 5th row starts a second column (4 rows per column at 800x480)
+    if (parts.length) {
+      html += '<div class="card' + (wide ? ' wide' : '') + '"><h3><span class="dev"></span>' + esc(strip(c.group)) + '</h3>' +
+        '<div class="body' + (wide ? ' two-col' : '') + '">' + parts.join('') + '</div></div>';
+    }
+  });
+  if (opt.fuelCard) { html += fuelCardHtml(); }
+  // keep where you scrolled: sideways between cards, and up/down inside each card
+  const left = cardsEl.scrollLeft, tops = {};
+  cardsEl.querySelectorAll('.card').forEach((c) => { tops[c.querySelector('h3').textContent] = c.querySelector('.body').scrollTop; });
+  cardsEl.innerHTML = html || '<div class="empty">No controls (Node-RED not running?)</div>';
+  cardsEl.querySelectorAll('.card').forEach((c) => { const t = tops[c.querySelector('h3').textContent]; if (t) { c.querySelector('.body').scrollTop = t; } });
+  cardsEl.scrollLeft = left;
+}
+
+// ---------- touch handling -----------------------------------------------------------------------
+function valueAt(el, role, clientX) {
+  const r = rowsByRole[role], w = W[role];
+  const area = el.querySelector('.track') || el;
+  const box = area.getBoundingClientRect();
+  const frac = Math.max(0, Math.min(1, (clientX - box.left) / box.width));
+  const lo = Number(w.settings.DimmingMin), hi = Number(w.settings.DimmingMax), step = Number(w.settings.StepSize) || 1;
+  const v = Math.round((lo + frac * (hi - lo)) / step) * step;
+  return Math.round(Math.max(lo, Math.min(hi, v)) * 100) / 100;
+}
+function paintDrag(el, role) {
+  const w = W[role], lo = Number(w.settings.DimmingMin), hi = Number(w.settings.DimmingMax);
+  const frac = (w.value - lo) / (hi - lo);
+  el.querySelector('.thumb').style.left = (frac * 100) + '%';
+  const fill = el.querySelector('.fill'); if (fill) { fill.style.width = (frac * 100) + '%'; }
+  const val = el.parentElement.querySelector('.val');
+  const r = rowsByRole[role];
+  if (val) { val.textContent = r.type === 3 ? fmt(w.value, 1) + '°C' : Math.round(w.value) + ' ' + (r.unit || ''); }
+}
+cardsEl.addEventListener('pointerdown', (e) => {
+  const tog = e.target.closest('.toggle > div');
+  if (tog) { setSwitch(tog.parentElement.dataset.role, Number(tog.dataset.v)); render(); return; }
+  const pr = e.target.closest('[data-press]');
+  if (pr) { const role = pr.dataset.press; setSwitch(role, 1); setTimeout(() => setSwitch(role, 0), 200); return; }
+  const dd = e.target.closest('.dropdown');
+  if (dd) { openMenu(dd.dataset.role); return; }
+  const sl = e.target.closest('.temp, .slider');
+  if (sl) {
+    const role = sl.dataset.role;
+    drag = { el: sl, role: role };
+    sl.setPointerCapture(e.pointerId);
+    setSwitch(role, valueAt(sl, role, e.clientX)); paintDrag(sl, role);
+  }
+});
+cardsEl.addEventListener('pointermove', (e) => {
+  if (!drag) { return; }
+  setSwitch(drag.role, valueAt(drag.el, drag.role, e.clientX)); paintDrag(drag.el, drag.role);
+});
+const endDrag = () => { if (drag) { drag = null; render(); } };
+cardsEl.addEventListener('pointerup', endDrag);
+cardsEl.addEventListener('pointercancel', endDrag);
+
+const menu = document.getElementById('menu'), sheet = document.getElementById('sheet');
+function openMenu(role) {
+  const r = rowsByRole[role], labels = W[role].settings.Labels || r.labels;
+  sheet.innerHTML = labels.map((l, i) => '<div data-i="' + i + '" class="' + (W[role].value === i ? 'sel' : '') + '">' + esc(l) + '</div>').join('');
+  menu.hidden = false;
+  const cur = sheet.querySelector('.sel'); if (cur && cur.scrollIntoView) { cur.scrollIntoView({ block: 'center' }); }
+  sheet.onclick = (e) => { const d = e.target.closest('[data-i]'); if (d) { setSwitch(role, Number(d.dataset.i)); } menu.hidden = true; render(); };
+}
+menu.addEventListener('click', (e) => { if (e.target === menu) { menu.hidden = true; } });
+
+// ---------- panel --------------------------------------------------------------------------------
+document.querySelectorAll('[data-sim]').forEach((b) => b.addEventListener('click', () => runSim({ sim: b.dataset.sim })));
+document.getElementById('optNumbers').onchange = (e) => { opt.numbers = e.target.checked; render(); };
+document.getElementById('optRoomInTarget').onchange = (e) => { opt.roomInTarget = e.target.checked; render(); };
+document.getElementById('optFuelCard').onchange = (e) => { opt.fuelCard = e.target.checked; render(); };
+document.getElementById('optLight').onchange = (e) => { document.getElementById('screen').classList.toggle('light-screen', e.target.checked); };
+
+function fit() {
+  const box = document.getElementById('fit'), scr = document.getElementById('screen');
+  const s = Math.min(1, (box.clientWidth - 20) / 800);
+  scr.style.transform = 'scale(' + s + ')';
+  box.style.height = (480 * s + 22) + 'px';
+}
+window.addEventListener('resize', fit);
+function clock() { document.getElementById('clock').textContent = new Date().toTimeString().slice(0, 5); }
+
+// ---------- start ------------------------------------------------------------------------------
+fit(); clock(); setInterval(clock, 10000);
+runHeater({ topic: '_tick' });
+const S0 = flowCtx.get('ab'); if (S0) { S0.startAt -= 60000; }      // skip the 30 s start-up guard in the mockup
+runHeater({ topic: '_tick' });
+// Each switch reports its value when it connects, as the real node does (the flow does not take that first
+// report as a touch).
+Object.values(rowsByRole).forEach((r) => {
+  if (r.node === 'switch' && r.logic !== 'options') { runUi({ topic: 'ab-' + r.role + '/' + outTopic[r.type], payload: W[r.role].value }); }
+});
+runSim({ sim: 'online' });
+setInterval(() => runSim({ sim: 'tick' }), 2000);
+setInterval(() => { runHeater({ topic: '_tick' }); runOpt({ topic: '_tick' }); }, 15000);
+runOpt({ topic: '_tick' });
+render();
+log('mockup started; simulated heater powered on');
+</script>
+</body>
+</html>

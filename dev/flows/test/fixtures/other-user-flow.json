@@ -1,0 +1,63 @@
+[
+    {
+        "id": "f0e1d2c3b4a59687",
+        "type": "tab",
+        "label": "Someone's own flow",
+        "disabled": false,
+        "info": "A made-up flow that stands for the user's own flows on the GX: install-flow.js must never change it."
+    },
+    {
+        "id": "a1b2c3d4e5f60718",
+        "type": "inject",
+        "z": "f0e1d2c3b4a59687",
+        "name": "every minute",
+        "props": [{ "p": "payload" }],
+        "repeat": "60",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 140,
+        "y": 80,
+        "wires": [["b2c3d4e5f6071829"]]
+    },
+    {
+        "id": "b2c3d4e5f6071829",
+        "type": "function",
+        "z": "f0e1d2c3b4a59687",
+        "name": "say hello",
+        "func": "msg.payload = 'hello';\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 330,
+        "y": 80,
+        "wires": [["c3d4e5f60718293a"]]
+    },
+    {
+        "id": "c3d4e5f60718293a",
+        "type": "debug",
+        "z": "f0e1d2c3b4a59687",
+        "name": "",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 510,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "d4e5f60718293a4b",
+        "type": "victron-client",
+        "showValues": true,
+        "contextStore": false
+    }
+]

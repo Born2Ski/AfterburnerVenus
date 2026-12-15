@@ -122,3 +122,4 @@ from the Switch pane. The heater is not affected.
 | `install-flow.js` | Puts the Afterburner tab into Node-RED, or takes it out, leaving other flows alone |
 | `flows/afterburner.json`, `flows/afterburner.nl.json` | The Node-RED flow, in English and Dutch (same nodes) |
 | `version`, `gitHubInfo`, `firstCompatibleVersion`, `AUTO_INSTALL` | PackageManager's package files |
+| `dev/` | The source the flows are built from, the tests and a clickable mockup (see `dev/README.md`). Not used on the GX |

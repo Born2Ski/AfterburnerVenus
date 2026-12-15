@@ -1,1 +1,7 @@
 .DS_Store
+__pycache__/
+# dev/: built by dev/build.sh, not kept (the package's own flows/ are kept)
+dev/flows/afterburner.json
+dev/flows/afterburner-pi5*.json
+dev/flows/test/_mockup_run.js
+dev/.test-tmp/
