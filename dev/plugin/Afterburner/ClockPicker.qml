@@ -30,7 +30,7 @@ Row {
 			anchors.centerIn: parent
 			name: arrow.icon
 			size: 30
-			color: arrowArea.pressed ? c.text : c.brandText
+			ink: arrowArea.pressed ? "text" : "brandText"
 		}
 		Timer {
 			interval: 450

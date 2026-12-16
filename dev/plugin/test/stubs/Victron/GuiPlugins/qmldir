@@ -1,6 +1,7 @@
 module Victron.GuiPlugins
 PluginPage 1.0 PluginPage.qml
 PluginCard 1.0 PluginCard.qml
+PluginIconImage 1.0 PluginIconImage.qml
 PluginLabel 1.0 PluginLabel.qml
 PluginDataItem 1.0 PluginDataItem.qml
 PluginDeviceModel 1.0 PluginDeviceModel.qml

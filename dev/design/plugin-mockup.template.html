@@ -139,7 +139,7 @@ th,td { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--l
         <tr><td>Diesel Heater Off / On</td><td>Round Start / Stop button</td></tr>
         <tr><td>Heat Target, or Heat Power in fixed mode</td><td>Dial: drag the ring, or tap − and +</td></tr>
         <tr><td>Heater Activity</td><td>State text with start-up and cool-down steps; errors in red</td></tr>
-        <tr><td>Heater status card</td><td>Readings next to the dial while the heater is not stopped; cabin temperature in the dial</td></tr>
+        <tr><td>Heater status card</td><td>Readings next to the dial while the heater is not stopped; cabin temperature in the dial, always</td></tr>
         <tr><td>Options and the three Details switches</td><td>Gone: three tiles open the pages and show their state</td></tr>
         <tr><td>Delayed Start/Stop</td><td>Delayed start tile: one tap on a time, countdown ring, Cancel</td></tr>
         <tr><td>Schedule, 14 timers, Save, Status</td><td>Schedule tile: a list of the timers in use, then one page per timer</td></tr>
@@ -272,14 +272,14 @@ function dial() {
   let h = '<path d="' + arc(140, 135, 405) + '" fill="none" stroke="var(--trk)" stroke-width="20" stroke-linecap="round"/>';
   if (f > 0) { h += '<circle cx="' + polar(140, 135).split(' ')[0] + '" cy="' + polar(140, 135).split(' ')[1] + '" r="10" fill="' + mix(0) + '"/>'; }
   for (let i = 0; i < N && f > 0; i++) { h += '<path d="' + arc(140, 135 + 270 * f * i / N, Math.min(end, 135 + 270 * f * (i + 1) / N + .6)) + '" fill="none" stroke="' + mix(f * i / N) + '" stroke-width="20"/>'; }
-  if (!fixed() && shown('room')) { const c = Math.max(0, Math.min(1, (W.room.value - r.lo) / (r.hi - r.lo))), a = 135 + 270 * c;
+  if (!fixed() && W.room.value !== null) { const c = Math.max(0, Math.min(1, (W.room.value - r.lo) / (r.hi - r.lo))), a = 135 + 270 * c;
     h += '<path d="M' + polar(124, a) + 'L' + polar(116, a - 3.2) + 'L' + polar(116, a + 3.2) + 'Z" fill="var(--tx)" stroke="var(--tx)" stroke-width="3" stroke-linejoin="round"/>'; }
   const p = polar(140, end).split(' ');
   h += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="17" fill="#fff" stroke="' + mix(f) + '" stroke-width="5"/>';
   put($('dial'), h + '<path class="hit" d="' + arc(140, 130, 410) + '" fill="none" stroke="transparent" stroke-width="64"/>');
   $('dial').setAttribute('aria-valuenow', v); $('dial').setAttribute('aria-valuemin', r.lo); $('dial').setAttribute('aria-valuemax', r.hi);
   put($('mL'), fixed() ? 'Heat power' : 'Target'); put($('mV'), fixed() ? Math.round(v) + '<small>%</small>' : (+v).toFixed(1) + '<small>°C</small>');
-  put($('mC'), shown('room') ? 'Cabin ' + (+W.room.value).toFixed(1) + ' °C' : '');
+  put($('mC'), W.room.value !== null ? 'Cabin ' + (+W.room.value).toFixed(1) + ' °C' : '');
 }
 function situation() {
   const s = W.status.value, left = delayMin(), err = s >= 14;

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import Victron.GuiPlugins
 
 // Delayed start (heater stopped) or delayed stop (heater on): one tap on a time, the heater counts down itself.
@@ -25,30 +24,22 @@ Item {
 		onBack: root.back()
 	}
 
-	Shape {
-		x: 34
-		y: 58
-		width: 210
-		height: 210
-		preferredRendererType: Shape.CurveRenderer
-
-		ShapePath {
-			strokeColor: c.track
-			strokeWidth: 14
-			fillColor: "transparent"
-			PathAngleArc { centerX: 105; centerY: 105; radiusX: 92; radiusY: 92; startAngle: 0; sweepAngle: 360 }
-		}
-		ShapePath {
-			strokeColor: root.remaining > 0 ? c.brand : "transparent"
-			strokeWidth: 14
-			fillColor: "transparent"
-			capStyle: ShapePath.RoundCap
-			PathAngleArc {
-				centerX: 105; centerY: 105; radiusX: 92; radiusY: 92
-				startAngle: -90
-				sweepAngle: root.total > 0 ? 360 * root.remaining / root.total : 0
-			}
-		}
+	Arc {
+		x: 139
+		y: 163
+		radius: 92
+		thick: 14
+		sweep: 360
+		color: c.track
+	}
+	Arc {
+		x: 139
+		y: 163
+		radius: 92
+		thick: 14
+		startAngle: -90
+		sweep: root.total > 0 ? 360 * root.remaining / root.total : 0
+		color: c.brand
 	}
 	Column {
 		x: 34

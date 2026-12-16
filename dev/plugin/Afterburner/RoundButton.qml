@@ -19,7 +19,7 @@ Rectangle {
 		anchors.centerIn: parent
 		name: root.icon
 		size: Math.round(root.width * 0.46)
-		color: c.brandText
+		ink: "brandText"
 	}
 
 	Timer {

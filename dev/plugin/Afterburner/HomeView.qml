@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import Victron.GuiPlugins
 
 // The tab's first page: the dial, start and stop, what the heater does, its readings, and the three tiles.
@@ -20,11 +19,11 @@ Item {
 		from: root.h.from
 		to: root.h.to
 		value: root.h.setpoint.value
-		marker: !root.h.fixedPower && root.h.room.shown ? root.h.room.value : NaN
+		marker: !root.h.fixedPower && root.h.room.valid ? root.h.room.value : NaN
 		caption: root.h.fixedPower ? "Heat power" : "Target"
 		valueText: root.h.setpointText()
 		unit: root.h.fixedPower ? "%" : "°C"
-		detail: root.h.room.shown && !isNaN(root.h.room.value) ? "Cabin " + root.h.room.value.toFixed(1) + " °C" : ""
+		detail: root.h.room.valid && !isNaN(root.h.room.value) ? "Cabin " + root.h.room.value.toFixed(1) + " °C" : ""
 		onMoved: function(v) { root.h.setSetpoint(v) }
 	}
 	RoundButton {
@@ -53,27 +52,26 @@ Item {
 
 		readonly property color ink: root.h.on ? c.hot : c.brandText
 
-		Shape {
+		Rectangle {
+			anchors.fill: parent
+			anchors.margins: 1
+			radius: width / 2
+			color: "transparent"
+			border.width: 4
+			border.color: startButton.ink
+			visible: !root.h.busy
+		}
+		Arc {
 			id: ring
 
-			anchors.fill: parent
-			preferredRendererType: Shape.CurveRenderer
+			x: 58
+			y: 58
+			radius: 55
+			thick: 4
+			sweep: 90
+			color: startButton.ink
+			visible: root.h.busy
 
-			ShapePath {
-				strokeColor: startButton.ink
-				strokeWidth: 4
-				fillColor: "transparent"
-				capStyle: ShapePath.RoundCap
-
-				PathAngleArc {
-					centerX: 58
-					centerY: 58
-					radiusX: 55
-					radiusY: 55
-					startAngle: -90
-					sweepAngle: root.h.busy ? 90 : 360
-				}
-			}
 			RotationAnimation on rotation {
 				running: root.h.busy && root.visible
 				loops: Animation.Infinite
@@ -90,7 +88,7 @@ Item {
 				anchors.horizontalCenter: parent.horizontalCenter
 				name: root.h.on ? "flame" : "power"
 				size: 38
-				color: startButton.ink
+				ink: root.h.on ? "hot" : "brandText"
 			}
 			PluginLabel {
 				anchors.horizontalCenter: parent.horizontalCenter
@@ -252,7 +250,7 @@ Item {
 			y: 12
 			name: tile.icon
 			size: 32
-			color: tile.lit ? tc.brandText : tc.dim
+			ink: tile.lit ? "brandText" : "dim"
 		}
 		Column {
 			x: 12

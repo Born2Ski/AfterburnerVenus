@@ -15,6 +15,8 @@ from PySide6.QtCore import (QByteArray, QEvent, QEventLoop, QObject, QPoint, QPo
 from PySide6.QtGui import QGuiApplication, QMouseEvent
 from PySide6.QtQuick import QQuickItem, QQuickView
 
+os.environ.setdefault("QML_DISABLE_DISK_CACHE", "1")     # always test this build, and write nothing outside this folder
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEV = os.path.dirname(os.path.dirname(HERE))
 problems = []

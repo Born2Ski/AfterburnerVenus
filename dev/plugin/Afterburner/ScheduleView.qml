@@ -178,7 +178,7 @@ Item {
 				anchors.verticalCenter: parent.verticalCenter
 				name: "next"
 				size: 22
-				color: c.dim
+				ink: "dim"
 			}
 			MouseArea {
 				id: rowArea
@@ -206,7 +206,7 @@ Item {
 					anchors.centerIn: parent
 					spacing: 10
 
-					Icon { name: "plus"; size: 24; color: c.brandText }
+					Icon { name: "plus"; size: 24; ink: "brandText" }
 					PluginLabel {
 						anchors.verticalCenter: parent.verticalCenter
 						text: "Add timer"

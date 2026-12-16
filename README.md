@@ -32,9 +32,9 @@ takes the place of Heat Target. Rows for sensors that are not fitted stay hidden
 
 **Heater tab (test build, Venus OS v3.90 beta 19).** On Venus OS v3.90 the package also adds a
 **Heater** page to the navigation bar of the new UI, and an Afterburner card to the Switches pane:
-a dial for the setpoint, a Start/Stop button with the start-up steps, the readings, and pages for
-the delayed start and stop, the timers and frost protection, with buttons instead of on/off
-switches. It works through the same flow, so the cards above keep working next to it. On older
+a dial for the setpoint with the cabin temperature under it, a Start/Stop button with the start-up
+steps, the readings, and pages for the delayed start and stop, the timers and frost protection, with
+buttons instead of on/off switches. It works through the same flow, so the cards above keep working next to it. On older
 Venus OS only the cards are installed. The tab is built for gui-v2 v1.4.6 (beta 19); the next betas
 change how such tabs are named and installed, so a later beta may not show it until it is rebuilt.
 

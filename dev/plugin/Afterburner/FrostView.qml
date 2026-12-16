@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import Victron.GuiPlugins
 
 // The heater's own frost protection. A change is sent about a second after the last touch, once.
@@ -180,7 +179,7 @@ Item {
 				id: way
 
 				property string text
-				property string path
+				property string icon
 				property bool chosen
 				signal clicked()
 
@@ -190,21 +189,13 @@ Item {
 				color: wayArea.pressed ? wc.box : chosen ? wc.brandDark : wc.card
 
 				Colors { id: wc }
-				Shape {
+				Icon {
 					x: 11
 					y: 12
 					width: 110
 					height: 44
-					preferredRendererType: Shape.CurveRenderer
-
-					ShapePath {
-						strokeColor: way.chosen ? wc.brandText : wc.off
-						strokeWidth: 3
-						fillColor: "transparent"
-						capStyle: ShapePath.RoundCap
-						joinStyle: ShapePath.RoundJoin
-						PathSvg { path: way.path }
-					}
+					name: way.icon
+					ink: way.chosen ? "brandText" : "off"
 				}
 				PluginLabel {
 					x: 11
@@ -226,19 +217,19 @@ Item {
 
 			Way {
 				chosen: root.mode === 0
-				path: "M4 38L46 8h14v30h44"
+				icon: "way_stop"
 				text: "Warm to " + (root.mode === 2 ? "the target" : root.target + " °C") + ", then stop"
 				onClicked: root.h.frostMode.stage(0, 0)
 			}
 			Way {
 				chosen: root.mode === 1
-				path: "M4 38L46 10q7 10 14 0q7-10 14 0q7 10 14 0q7-10 14 0"
+				icon: "way_hold"
 				text: "Hold " + (root.mode === 2 ? "the target" : root.target + " °C")
 				onClicked: root.h.frostMode.stage(1, 0)
 			}
 			Way {
 				chosen: root.mode === 2
-				path: "M4 38L46 8h58"
+				icon: "way_usual"
 				text: "Hold the usual " + (root.h.fixedPower ? "power" : root.h.setpointText() + " °C")
 				onClicked: root.h.frostMode.stage(2, 0)
 			}

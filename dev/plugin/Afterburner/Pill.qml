@@ -35,7 +35,7 @@ Rectangle {
 			visible: root.icon !== ""
 			name: root.icon
 			size: 22
-			color: root.ink
+			ink: !root.enabled ? "off" : root.look === "on" ? "white" : root.look === "lit" ? "brandText" : "text"
 		}
 		PluginLabel {
 			anchors.verticalCenter: parent.verticalCenter

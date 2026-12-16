@@ -68,7 +68,7 @@ PluginCard {
 			anchors.centerIn: parent
 			spacing: 8
 
-			Icon { name: heater.on ? "flame" : "power"; size: 24; color: heater.on ? c.hot : "#ffffff" }
+			Icon { name: heater.on ? "flame" : "power"; size: 24; ink: heater.on ? "hot" : "white" }
 			PluginLabel {
 				anchors.verticalCenter: parent.verticalCenter
 				text: heater.on ? "Stop" : "Start"

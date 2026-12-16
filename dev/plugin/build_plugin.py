@@ -8,6 +8,7 @@ version the plugin is for. <Qt tools> is a directory with rcc, lupdate and lrele
 PySide6-Essentials Python package (site-packages/PySide6), which has them in other places.
 From gui-v2 v1.4.7 on a plugin's name needs an app ID ("MyApp.PluginName") and other options: not built here yet.
 """
+import hashlib
 import os
 import re
 import shutil
@@ -53,18 +54,28 @@ def sources(target):
         f.write(text)
 
 
+def file_time(folder):
+    """The time rcc stores for every file, made from the contents: the same source always gives the same plugin, and
+    any change gives another time. Qt keeps compiled pages on disk and knows them by this time only: with one fixed
+    time an updated plugin would still show its old pages."""
+    h = hashlib.sha256()
+    for name in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, name), "rb") as f:
+            h.update(name.encode() + b"\0" + f.read() + b"\0")
+    return 1735689600 + int(h.hexdigest(), 16) % (365 * 24 * 3600)      # somewhere in 2025
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     compiler = os.path.join(os.path.abspath(sys.argv[1]), "tools", "gui-v2-plugin-compiler.py")
     with open(os.path.join(HERE, "..", "..", "version"), encoding="utf-8") as f:
         version = f.readline().strip().lstrip("v")
-    # rcc stores file times in the plugin: a fixed time, so the same source always gives the same file.
     with tempfile.TemporaryDirectory(dir=HERE, prefix=".build-") as tmp:
-        env = dict(os.environ, SOURCE_DATE_EPOCH="1735689600",
-                   PATH=qt_tools(sys.argv[2], os.path.join(tmp, "bin")) + os.pathsep + os.environ["PATH"])
         work = os.path.join(tmp, NAME)
         sources(work)
+        env = dict(os.environ, SOURCE_DATE_EPOCH=str(file_time(work)),
+                   PATH=qt_tools(sys.argv[2], os.path.join(tmp, "bin")) + os.pathsep + os.environ["PATH"])
         subprocess.run([sys.executable, compiler, "--version", version, "--min-required-version", MIN_GUI,
                         "--navigation", "HeaterPage.qml", "flame.svg", "Heater", "BeforeNotifications",
                         "--card", "HeaterCard.qml", "2"], cwd=work, env=env, check=True)

@@ -148,7 +148,7 @@ const ROOM_ROW = ROLE_OF.indexOf('room') >= 0;
 const HAS_MODE = ROLE_OF.indexOf('mode') >= 0;     // Mode switch on a card (off since 2026-12-06)
 const HAS_FROST = ROLE_OF.indexOf('frost') >= 0;   // Frost Mode switch on a card
 print('build: ' + (HAS_MODE ? 'with' : 'without') + ' Mode, ' + (HAS_FROST ? 'with' : 'without') + ' Frost Mode');
-// (Cabin inside Heat Target when target_shows_room; the Cabin row itself may be blank while not running.)
+// (Cabin inside Heat Target when target_shows_room; the Cabin row itself is hidden while not running, its value stays.)
 const room = () => (typeof W.target.settings.Measurement === 'number' ? W.target.settings.Measurement : ind.room);
 const SWAP = ROLE_OF.indexOf('glowp') >= 0 && ROOM_ROW;   // Glow Plug power while not running, Cabin while running
 const UI_BUILT = JSON.parse(byName('heater → screen').func.match(/const UI = (\{.*\}); \/\/ @build/)[1]);
@@ -215,8 +215,8 @@ check('boot (heater Stopped): the Heater status card is hidden (all its rows off
 // 2. Start from the screen.
 user(W.heater, 1); advance(3000);
 if (SWAP) {
-    check('glow plug heating: Glow Plug power shown (A x V = 8.6 x 11.5 = 98.9 W), Cabin row empty and hidden',
-        ind.glowp === 98.9 && ind.room === null && shown('glowp') && !shown('room'));
+    check('glow plug heating: Glow Plug power shown (A x V = 8.6 x 11.5 = 98.9 W), Cabin row hidden but its value there (Heater tab)',
+        ind.glowp === 98.9 && typeof ind.room === 'number' && shown('glowp') && !shown('room'));
     check('starting: the Heater status card is back (Heater Body, Fan, Altitude shown)', shown('body') && shown('fan') && shown('altitude'));
 }
 advance(27000);
@@ -310,7 +310,7 @@ if (HAS_FROST) {
 
 // 6. Stop, then try to start while cooling: heater refuses, screen must fall back to off.
 user(W.heater, 0); advance(6000);
-if (SWAP) { check('stopping: back to Glow Plug power, Cabin row empty and hidden', typeof ind.glowp === 'number' && ind.room === null && shown('glowp') && !shown('room')); }
+if (SWAP) { check('stopping: back to Glow Plug power, Cabin row hidden but its value there', typeof ind.glowp === 'number' && typeof ind.room === 'number' && shown('glowp') && !shown('room')); }
 user(W.heater, 1); advance(8000);
 check('cooling: start request relayed', cmds(/cmd\/Run 1/).length === 2);
 check('cooling: switch returns to off when the heater does not start', W.heater.value === 0);
@@ -471,7 +471,7 @@ check('back online: controls shown (Frost Mode only with its card open)', W.heat
     && (!HAS_FROST || W.frost.settings.ShowUIControl === (FROST_OPT ? 0 : 2)));
 if (HAS_FROST) { check('back online: Frost Mode follows the heater (off), no frost command', W.frost.value === 0 && cmds(/"FrostEnable":1/).length === 1); }
 check('back online: value rows filled again', ['body', 'supply', 'fuelrate', 'pump', 'temp2', 'fan'].every((r) => typeof ind[r] === 'number')
-    && (SWAP || typeof room() === 'number'));   // with the swap, Cabin only shows while running
+    && typeof room() === 'number');   // with the swap, the Cabin row only shows while running, but has its value
 if (!UI_BUILT.targetShowsRoom) { check('Heat Target shows only the setpoint (no cabin measurement written)', W.target.settings.Measurement === undefined); }
 check('back online (heater Stopped): Heater status card stays hidden', STOP_HIDDEN.every((r) => !shown(r)));
 

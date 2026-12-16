@@ -44,7 +44,7 @@ PluginPage {
 				anchors.horizontalCenter: parent.horizontalCenter
 				name: "offline"
 				size: 64
-				color: c.dim
+				ink: "dim"
 			}
 			PluginLabel {
 				anchors.horizontalCenter: parent.horizontalCenter

@@ -51,7 +51,31 @@ check("home: target 20.0 °C, Start, three tiles", r.has("^20.0$") and r.has("^S
       and r.has("^Schedule$") and r.has("^Frost$"))
 check("home: the next timer start is shown", r.has("^Next start (Mon|Tue|Wed|Thu|Fri) 07:00$"))
 check("home: no readings while stopped and cold", not r.has("^Heater body$"))
+check("home: the cabin temperature under the target, also while stopped", r.has(r"^Cabin \d+\.\d °C$"))
 shot("01-home")
+
+# The Pi 3's touchscreen does not show QtQuick.Shapes with the curve renderer (v1.7~1: no ring, no icons, empty + and -).
+SOURCE = os.path.join(rig.DEV, "plugin", "Afterburner")
+check("nothing is drawn with QtQuick.Shapes", not any("import QtQuick.Shapes" in open(os.path.join(SOURCE, f), encoding="utf-8").read()
+      for f in os.listdir(SOURCE) if f.endswith(".qml")))
+
+
+def pixels(*points):
+    im = r.view.grabWindow()
+    k = im.width() / 800
+    return [im.pixelColor(int((x + 0.5) * k), int((y + 0.5) * k)).getRgb()[:3] for x, y in points]
+
+
+def apart(a, b):
+    return sum(abs(i - j) for i, j in zip(a, b)) > 120
+
+
+m_ink, m_back, p_ink, p_up, p_back = pixels(page(150, 296), page(150, 306), page(230, 296), page(230, 290), page(240, 306))
+check("the - and + are visible on their buttons", apart(m_ink, m_back) and apart(p_ink, p_back) and apart(p_up, p_back))
+cold, hot, rest, inside = pixels(page(50, 172), page(190, 32), page(330, 172), page(190, 72))
+check("the ring: blue, orange, and grey past the setpoint", cold[2] > cold[0] and hot[0] > hot[2] + 60 and 20 < max(rest) < 90 and max(inside) < 20)
+flat = pixels(*[page(400 + i, 254) for i in range(0, 32)])
+check("the tile icon is visible", any(apart(x, flat[0]) for x in flat))
 
 # The setpoint: + and -, held quick taps, and a drag on the ring.
 PLUS, MINUS = page(230, 296), page(150, 296)

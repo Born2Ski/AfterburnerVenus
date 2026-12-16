@@ -27,7 +27,7 @@ Item {
 			anchors.centerIn: parent
 			name: "back"
 			size: 28
-			color: c.brandText
+			ink: "brandText"
 		}
 		MouseArea {
 			id: backArea

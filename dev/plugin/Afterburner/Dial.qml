@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import Victron.GuiPlugins
 
 // The setpoint on a ring: drag the ring to change it. marker is the cabin temperature (NaN = not shown).
@@ -28,56 +27,25 @@ Item {
 
 	Colors { id: c }
 
-	Shape {
+	// The color at a place on the ring (0-1): cold to hot.
+	function heat(f) {
+		const t = f < 0.6 ? f / 0.6 : (f - 0.6) / 0.4
+		const a = f < 0.6 ? c.brand : c.hot
+		const b = f < 0.6 ? c.hot : c.critical
+		return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1)
+	}
+
+	Arc {
 		x: 170
 		y: 172
-		preferredRendererType: Shape.CurveRenderer
-
-		ShapePath {
-			strokeColor: c.track
-			strokeWidth: root.thick
-			fillColor: "transparent"
-			capStyle: ShapePath.RoundCap
-
-			PathAngleArc { radiusX: root.ring; radiusY: root.ring; startAngle: 135; sweepAngle: 270 }
+		radius: root.ring
+		thick: root.thick
+		startAngle: 135
+		sweep: 270
+		colorAt: {
+			const f = root.fraction                     // read here, so the ring follows it
+			return function(at) { return at <= f && f > 0 ? root.heat(at) : c.track }
 		}
-		// The filled part. The gradient runs against the clock from the bottom, the ring with the clock.
-		ShapePath {
-			strokeColor: "transparent"
-			strokeWidth: 0
-			fillGradient: ConicalGradient {
-				centerX: 0
-				centerY: 0
-				angle: -90
-
-				GradientStop { position: 0.125; color: c.critical }
-				GradientStop { position: 0.425; color: c.hot }
-				GradientStop { position: 0.875; color: c.brand }
-			}
-
-			PathAngleArc {
-				radiusX: root.ring + root.thick / 2
-				radiusY: radiusX
-				startAngle: 135
-				sweepAngle: 270 * root.fraction
-			}
-			PathAngleArc {
-				moveToStart: false
-				radiusX: root.ring - root.thick / 2
-				radiusY: radiusX
-				startAngle: 135 + 270 * root.fraction
-				sweepAngle: -270 * root.fraction
-			}
-		}
-	}
-	Rectangle {                                         // the round start of the filled part
-		x: 170 + root.ring * Math.cos(root.angle(0)) - width / 2
-		y: 172 + root.ring * Math.sin(root.angle(0)) - height / 2
-		width: root.thick
-		height: width
-		radius: width / 2
-		color: c.brand
-		visible: root.fraction > 0
 	}
 	Rectangle {                                         // the cabin temperature, inside the ring
 		readonly property real a: root.angle(root.position(root.marker))

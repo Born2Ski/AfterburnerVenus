@@ -141,7 +141,8 @@ function push(name) {
     const v = S.h[name];
     if (v === undefined || !S.online) { return; }
     (VALUES[name] || []).forEach((t) => {
-        put(t[0], { Value: rowShown(t[0]) ? Math.round(v * t[1] * 1000) / 1000 : null });
+        const keep = t[0] === 'room' || rowShown(t[0]);       // the Heater tab shows the cabin temperature always
+        put(t[0], { Value: keep ? Math.round(v * t[1] * 1000) / 1000 : null });
         setRowVis(t[0]);
     });
     switch (name) {
