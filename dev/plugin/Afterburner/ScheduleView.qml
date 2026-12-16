@@ -34,15 +34,16 @@ Item {
 	height: 352
 
 	Colors { id: c }
+	Words { id: w }
 
 	Header {
-		title: "Schedule"
+		title: w.schedule_
 		onBack: root.back()
 
 		PluginLabel {
 			height: 48
 			verticalAlignment: Text.AlignVCenter
-			text: "Heater clock " + (root.h.info.clock !== "" ? root.h.info.clock : "--:--")
+			text: w.heaterClock_.arg(root.h.info.clock !== "" ? root.h.info.clock : "--:--")
 			fontSize: 16
 			color: c.dim
 		}
@@ -50,7 +51,7 @@ Item {
 			readonly property bool synced: root.h.clockSync.value === 1
 
 			icon: "sync"
-			text: synced ? "Synced with GX" : "Sync with GX"
+			text: synced ? w.synced_ : w.sync_
 			look: synced ? "lit" : ""
 			onClicked: root.h.clockSync.stage(synced ? 0 : 1, 0)
 		}
@@ -89,7 +90,7 @@ Item {
 				PluginLabel {
 					anchors.baseline: times.baseline
 					visible: row.point || row.action === 3
-					text: row.action === 1 ? "Stop" : row.action === 2 ? "Start" : "Set"
+					text: row.action === 1 ? w.stop_ : row.action === 2 ? w.start_ : w.set_
 					fontSize: 15
 					color: c.dim
 				}
@@ -131,7 +132,7 @@ Item {
 				horizontalAlignment: Text.AlignHCenter
 				anchors.verticalCenter: parent.verticalCenter
 				visible: row.modelData[5] !== 0
-				text: row.modelData[5] > 0 ? row.modelData[5] + " °C" : "Power"
+				text: row.modelData[5] > 0 ? row.modelData[5] + " °C" : w.powerShort_
 				fontSize: 15
 				color: c.dim
 			}
@@ -142,7 +143,7 @@ Item {
 				visible: row.modelData[4] !== 1
 
 				Repeater {
-					model: ["M", "T", "W", "T", "F", "S", "S"]
+					model: w.dayLetters_.split("")
 
 					Rectangle {
 						required property int index
@@ -169,7 +170,7 @@ Item {
 				horizontalAlignment: Text.AlignHCenter
 				anchors.verticalCenter: parent.verticalCenter
 				visible: row.modelData[4] === 1
-				text: "Once"
+				text: w.once_
 				fontSize: 16
 				color: c.dim
 			}
@@ -209,7 +210,7 @@ Item {
 					Icon { name: "plus"; size: 24; ink: "brandText" }
 					PluginLabel {
 						anchors.verticalCenter: parent.verticalCenter
-						text: "Add timer"
+						text: w.addTimer_
 						fontSize: 17
 						color: c.brandText
 					}
@@ -224,7 +225,7 @@ Item {
 			PluginLabel {
 				anchors.centerIn: parent
 				visible: root.reading
-				text: "Reading the timers from the heater…"
+				text: w.readingTimers_
 				fontSize: 16
 				color: c.dim
 			}

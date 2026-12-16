@@ -18,9 +18,10 @@ Item {
 	height: 352
 
 	Colors { id: c }
+	Words { id: w }
 
 	Header {
-		title: root.isStart ? "Delayed start" : "Delayed stop"
+		title: root.isStart ? w.delayedStart_ : w.delayedStop_
 		onBack: root.back()
 	}
 
@@ -50,7 +51,7 @@ Item {
 		PluginLabel {
 			width: parent.width
 			horizontalAlignment: Text.AlignHCenter
-			text: root.remaining > 0 ? root.h.duration(root.remaining) : "Not set"
+			text: root.remaining > 0 ? root.h.duration(root.remaining) : w.notSet_
 			fontSize: root.remaining > 0 ? 28 : 24
 		}
 		PluginLabel {
@@ -59,7 +60,7 @@ Item {
 			visible: root.remaining > 0
 			text: {
 				const t = new Date()
-				return (root.isStart ? "Starts " : "Stops ") + root.h.clock(t.getHours() * 60 + t.getMinutes() + root.remaining)
+				return (root.isStart ? w.startsAt_ : w.stopsAt_).arg(root.h.clock(t.getHours() * 60 + t.getMinutes() + root.remaining))
 			}
 			fontSize: 16
 			color: c.dim
@@ -69,7 +70,7 @@ Item {
 		x: 34 + (210 - width) / 2
 		y: 284
 		visible: root.remaining > 0
-		text: "Cancel"
+		text: w.cancel_
 		look: "lit"
 		onClicked: root.h.delay.write(0)
 	}
@@ -79,7 +80,7 @@ Item {
 		width: 210
 		horizontalAlignment: Text.AlignHCenter
 		visible: root.remaining <= 0
-		text: root.isStart ? "Start the heater in…" : "Stop the heater in…"
+		text: root.isStart ? w.startHeaterIn_ : w.stopHeaterIn_
 		fontSize: 16
 		color: c.dim
 	}
@@ -98,7 +99,7 @@ Item {
 
 				width: 118
 				height: 58
-				text: root.h.duration(root.minutes[index + 1]).replace(/ h (\d+) min/, " h $1")
+				text: root.h.duration(root.minutes[index + 1], true)
 				look: root.remaining > 0 && root.h.delay.value === index + 1 ? "on" : ""
 				onClicked: root.h.delay.write(index + 1)
 			}

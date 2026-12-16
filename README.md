@@ -25,7 +25,8 @@ Cards 04–07 close by themselves 5 minutes after the last touch, and while the 
 **Language:** the cards follow the GX language (*Settings → General → Language*) when the package
 has it: **English** and **Dutch** (Nederlands) so far; error codes stay in English. The language is
 chosen at install and at every update; after changing the GX language, run
-`/data/AfterburnerVenus/setup install` once (or wait for the next update).
+`/data/AfterburnerVenus/setup install` once (or wait for the next update). The Heater tab (below)
+follows the GX language at once, except the heater's state, which comes from the flow.
 
 If the heater is set to fixed-power mode on its own screen or app, a Heat Power slider (0–100 %)
 takes the place of Heat Target. Rows for sensors that are not fitted stay hidden.

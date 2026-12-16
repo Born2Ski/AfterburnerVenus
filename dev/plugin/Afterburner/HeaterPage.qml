@@ -10,7 +10,7 @@ PluginPage {
 	property int timerNumber
 	property bool timerFresh
 
-	title: "Heater"
+	title: w.heater_
 	focusPolicy: Qt.NoFocus                     // no key navigation yet
 
 	HeaterData { id: heater }
@@ -19,6 +19,7 @@ PluginPage {
 	onReadyChanged: if (!ready) view = "home"
 
 	Colors { id: c }
+	Words { id: w }
 
 	Item {
 		id: canvas
@@ -48,13 +49,13 @@ PluginPage {
 			}
 			PluginLabel {
 				anchors.horizontalCenter: parent.horizontalCenter
-				text: !heater.found ? "Afterburner flow not found" : heater.tooOld ? "Afterburner flow too old" : "Heater offline"
+				text: !heater.found ? w.flowNotFound_ : heater.tooOld ? w.flowTooOld_ : w.heaterOffline_
 				fontSize: 26
 			}
 			PluginLabel {
 				anchors.horizontalCenter: parent.horizontalCenter
-				text: !heater.found ? "Check that Node-RED is on and the Afterburner flow is installed"
-					: heater.tooOld ? "This page needs the flow that came with it" : "Check its power and its Wi-Fi connection"
+				text: !heater.found ? w.checkFlow_
+					: heater.tooOld ? w.needsFlow_ : w.checkHeater_
 				fontSize: 17
 				color: c.dim
 			}

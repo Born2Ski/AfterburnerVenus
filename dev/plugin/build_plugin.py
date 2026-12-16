@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from xml.etree import ElementTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAME = "Afterburner"
@@ -54,6 +55,18 @@ def sources(target):
         f.write(text)
 
 
+def check_words(folder):
+    """Every text in Words.qml has a translation in every Afterburner_<language>.ts, with the same %1 and %2."""
+    with open(os.path.join(folder, "Words.qml"), encoding="utf-8") as f:
+        words = {i: t for t, i in re.findall(r'//% "(.*)"\n.*qsTrId\("(\w+)"\)', f.read())}
+    files = [n for n in os.listdir(folder) if n.endswith(".ts")]
+    assert NAME + "_en.ts" in files and len(words) > 80
+    for name in files:
+        done = {m.get("id"): m.findtext("translation") or "" for m in ElementTree.parse(os.path.join(folder, name)).iter("message")}
+        wrong = [i for i, t in words.items() if not done.get(i) or re.findall(r"%\d", t) != re.findall(r"%\d", done[i])]
+        assert not wrong and set(done) == set(words), (name, wrong, set(done) ^ set(words))
+
+
 def file_time(folder):
     """The time rcc stores for every file, made from the contents: the same source always gives the same plugin, and
     any change gives another time. Qt keeps compiled pages on disk and knows them by this time only: with one fixed
@@ -74,10 +87,11 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=HERE, prefix=".build-") as tmp:
         work = os.path.join(tmp, NAME)
         sources(work)
+        check_words(work)
         env = dict(os.environ, SOURCE_DATE_EPOCH=str(file_time(work)),
                    PATH=qt_tools(sys.argv[2], os.path.join(tmp, "bin")) + os.pathsep + os.environ["PATH"])
         subprocess.run([sys.executable, compiler, "--version", version, "--min-required-version", MIN_GUI,
-                        "--navigation", "HeaterPage.qml", "flame.svg", "Heater", "BeforeNotifications",
+                        "--navigation", "HeaterPage.qml", "flame.svg", "afterburner_heater", "BeforeNotifications",
                         "--card", "HeaterCard.qml", "2"], cwd=work, env=env, check=True)
         shutil.copy(os.path.join(work, NAME + ".json"), os.path.join(HERE, NAME + ".json"))
     print("built", os.path.join(HERE, NAME + ".json"))

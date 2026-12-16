@@ -35,14 +35,15 @@ Item {
 	height: 352
 
 	Colors { id: c }
+	Words { id: w }
 
 	Header {
-		title: "Frost protection"
+		title: w.frostProtection_
 		onBack: root.back()
 
 		Pill {
 			icon: "power"
-			text: root.on ? "On" : "Off"
+			text: root.on ? w.on_ : w.off_
 			look: root.on ? "on" : ""
 			onClicked: root.h.frost.stage(root.on ? 0 : 1, 0)
 		}
@@ -51,7 +52,7 @@ Item {
 	PluginLabel {
 		anchors.centerIn: parent
 		visible: root.h.info.frost !== 1
-		text: "Reading the settings from the heater…"
+		text: w.readingSettings_
 		fontSize: 18
 		color: c.dim
 	}
@@ -72,7 +73,7 @@ Item {
 			PluginLabel {
 				x: 14
 				y: 11
-				text: root.on ? "The heater starts itself when it gets too cold" : "Off: the heater does not start itself"
+				text: root.on ? w.frostIsOn_ : w.frostIsOff_
 				fontSize: 15
 				color: c.dim
 			}
@@ -130,8 +131,8 @@ Item {
 				}
 				readonly property real crowd: root.mode === 2 ? 0 : Math.max(0, 62 - (targetX - startX)) / 2
 
-				Knob { x: bar.startX - 18; value: root.startAt + " °C"; title: "start"; ring: c.brand; shift: -bar.crowd }
-				Knob { x: bar.targetX - 18; visible: root.mode !== 2; value: root.target + " °C"; title: "target"; ring: c.hot; shift: bar.crowd }
+				Knob { x: bar.startX - 18; value: root.startAt + " °C"; title: w.knobStart_; ring: c.brand; shift: -bar.crowd }
+				Knob { x: bar.targetX - 18; visible: root.mode !== 2; value: root.target + " °C"; title: w.knobTarget_; ring: c.hot; shift: bar.crowd }
 
 				MouseArea {
 					id: barArea
@@ -218,19 +219,19 @@ Item {
 			Way {
 				chosen: root.mode === 0
 				icon: "way_stop"
-				text: "Warm to " + (root.mode === 2 ? "the target" : root.target + " °C") + ", then stop"
+				text: root.mode === 2 ? w.warmToTarget_ : w.warmTo_.arg(root.target + "\u00a0°C")
 				onClicked: root.h.frostMode.stage(0, 0)
 			}
 			Way {
 				chosen: root.mode === 1
 				icon: "way_hold"
-				text: "Hold " + (root.mode === 2 ? "the target" : root.target + " °C")
+				text: root.mode === 2 ? w.holdTarget_ : w.hold_.arg(root.target + "\u00a0°C")
 				onClicked: root.h.frostMode.stage(1, 0)
 			}
 			Way {
 				chosen: root.mode === 2
 				icon: "way_usual"
-				text: "Hold the usual " + (root.h.fixedPower ? "power" : root.h.setpointText() + " °C")
+				text: root.h.fixedPower ? w.holdUsualPower_ : w.holdUsual_.arg(root.h.setpointText() + "\u00a0°C")
 				onClicked: root.h.frostMode.stage(2, 0)
 			}
 		}
@@ -243,7 +244,7 @@ Item {
 			radius: 14
 			color: c.card
 
-			PluginLabel { x: 14; y: 11; text: "Max power"; fontSize: 15; color: c.dim }
+			PluginLabel { x: 14; y: 11; text: w.maxPower_; fontSize: 15; color: c.dim }
 			PluginLabel { anchors.right: parent.right; anchors.rightMargin: 14; y: 11; text: root.maxPower + " %"; fontSize: 15 }
 			Row {
 				id: blocks
@@ -288,7 +289,7 @@ Item {
 			radius: 14
 			color: c.card
 
-			PluginLabel { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "Soak time"; fontSize: 15; color: c.dim }
+			PluginLabel { x: 14; anchors.verticalCenter: parent.verticalCenter; text: w.soakTime_; fontSize: 15; color: c.dim }
 			RoundButton {
 				x: 108
 				y: 12
@@ -321,7 +322,7 @@ Item {
 			radius: 14
 			color: c.card
 
-			PluginLabel { x: 14; y: 11; text: "Allowed hours"; fontSize: 15; color: c.dim }
+			PluginLabel { x: 14; y: 11; text: w.allowedHours_; fontSize: 15; color: c.dim }
 			Row {
 				x: 14
 				y: 48
@@ -330,7 +331,7 @@ Item {
 				Pill {
 					width: root.always ? 146 : 94
 					boxed: true
-					text: "Always"
+					text: w.always_
 					look: root.always ? "lit" : ""
 					onClicked: if (!root.always) root.h.frostFrom.stage(0, 0)
 				}
@@ -338,7 +339,7 @@ Item {
 					width: 146
 					visible: root.always
 					boxed: true
-					text: "Set hours"
+					text: w.setHours_
 					onClicked: root.h.frostFrom.stage(22 * 4 + 1, 0)
 				}
 				Pill {
@@ -363,7 +364,7 @@ Item {
 
 	Ask {
 		visible: root.picking !== null
-		title: root.picking === root.h.frostFrom ? "Allowed from" : "Allowed until"
+		title: root.picking === root.h.frostFrom ? w.allowedFrom_ : w.allowedUntil_
 		onNo: root.picking = null
 		onYes: {
 			if (root.pickMinutes % 15 === 0) {

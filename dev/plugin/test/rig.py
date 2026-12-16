@@ -11,8 +11,8 @@ import re
 import sys
 
 from PySide6.QtCore import (QByteArray, QEvent, QEventLoop, QObject, QPoint, QPointF, QProcess, QProcessEnvironment, QResource, Qt, QTimer,
-                            QUrl, Property, Signal, Slot, QtMsgType, qInstallMessageHandler)
-from PySide6.QtGui import QGuiApplication, QMouseEvent
+                            QTranslator, QUrl, Property, Signal, Slot, QtMsgType, qInstallMessageHandler)
+from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QMouseEvent
 from PySide6.QtQuick import QQuickItem, QQuickView
 
 os.environ.setdefault("QML_DISABLE_DISK_CACHE", "1")     # always test this build, and write nothing outside this folder
@@ -114,13 +114,22 @@ def check_stubs(api_path):
 
 
 class Rig:
-    def __init__(self, start=True, **env):
+    def __init__(self, start=True, lang="en", **env):
         self.app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
         qInstallMessageHandler(on_message)
         with open(os.path.join(DEV, "plugin", "Afterburner.json"), encoding="utf-8") as f:
             self.plugin = json.load(f)
         self.data = QByteArray(base64.b64decode(self.plugin["resource"]))
         assert QResource.registerResourceData(self.data)
+        # as gui-v2: English first, then the chosen language over it
+        self.translators = []
+        for code in ["en"] + [lang] * (lang != "en"):
+            t = QTranslator()
+            assert t.load(":/Afterburner/Afterburner_%s.qm" % code), code
+            self.app.installTranslator(t)
+            self.translators.append(t)
+        if os.environ.get("GUI_FONT"):                   # gui-v2's fonts/Roboto-Regular.ttf: to see if the texts fit
+            self.app.setFont(QFont(QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(os.environ["GUI_FONT"]))[0]))
         nav, card = self.plugin["integrations"]
         self.bus = Bus()
         self.view = QQuickView()
@@ -156,7 +165,7 @@ class Rig:
                 return
             if item.objectName() == "label" and item.property("text"):
                 a = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
-                found.append((item.property("text"), a.x(), a.y()))
+                found.append((item.property("text").replace("\u00a0", " "), a.x(), a.y()))
             for child in item.childItems():
                 walk(child)
         walk(self.view.rootObject())
@@ -202,6 +211,8 @@ class Rig:
         return self.view.grabWindow().save(path)
 
     def close(self):
+        for t in self.translators:
+            self.app.removeTranslator(t)
         self.view.setSource(QUrl())                  # unload the page while the stand-in values still exist
         self.wait(50)
         self.view.hide()

@@ -5,7 +5,9 @@ Needs flows/afterburner.json (flows/build_flows.py) and plugin/Afterburner.json 
 import json
 import math
 import os
+import re
 import sys
+from xml.etree import ElementTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rig  # noqa: E402
@@ -257,6 +259,51 @@ none = rig.Rig(start=False)
 check("no flow: the tab says the flow is not found", none.until(lambda: none.has("^Afterburner flow not found$"), 3000))
 none.close()
 
+# Dutch: every page, and no English word of the tab left. (State and error texts come from the flow, here the English one.)
+def texts_of(lang):
+    tree = ElementTree.parse(os.path.join(SOURCE, "Afterburner_%s.ts" % lang))
+    return {m.get("id"): m.findtext("translation") for m in tree.iter("message")}
+
+
+english, dutch = texts_of("en"), texts_of("nl")
+left = [re.escape(t).replace("%1", ".+").replace("%2", ".+") for i, t in english.items() if t != dutch[i] and t not in dutch.values()]
+before, r = r, rig.Rig(lang="nl", TICK=400)                        # the first rig stays: Qt still uses its plugin data
+seen = set()
+
+
+def dutch_page(name, *texts):
+    ok = r.until(lambda: all(r.has("^" + t + "$") for t in texts))
+    seen.update(t for t, x, y in r.labels() if y < 408)               # without the rig's own navigation bar
+    check("Dutch: " + name, ok)
+
+
+dutch_page("home", "Ingesteld", r"Binnen \d+\.\d °C", "Later starten", "Schema", "Vorst", "Uit")
+r.tap("^Later starten$")
+dutch_page("delayed start", "Later starten", "Niet ingesteld", "1 u 30", r"Kachel starten over…")
+r.tap_at(*page(36, 24))
+r.wait(300)
+r.tap("^Schema$")
+dutch_page("schedule", r"Kachelklok \d\d:\d\d", "Gelijkzetten met GX", "Timer toevoegen")
+r.tap("^07:00–08:30$")
+dutch_page("timer", "Timer 1", "Opslaan", "Alleen start", "Ma–vr", "Temperatuur")
+r.tap_at(*page(36, 24))
+r.wait(300)
+r.tap_at(*page(36, 24))
+r.wait(300)
+r.tap("^Vorst$")
+dutch_page("frost", "Vorstbeveiliging", "Max. vermogen", "Nadraaitijd", "Verwarmen tot 8 °C, dan stoppen", "Altijd")
+r.tap_at(*page(36, 24))
+r.wait(300)
+r.tap("^Start$")
+dutch_page("starting", "Gloeien", "Ontsteken", "Ventilator", "tpm", "Later stoppen")
+r.bus.send({"sim": "offline"})
+dutch_page("offline", "Kachel offline")
+seen -= {"Running"}                                                  # the flow's state
+wrong = sorted(t for t in seen if any(re.fullmatch(e, t) for e in left))
+check("Dutch: no English word of the tab left" + (": " + ", ".join(wrong) if wrong else ""), not wrong)
+r.close()
+
+check("the name in the navigation bar is translated", r.plugin["integrations"][0]["title"] == "afterburner_heater" and dutch["afterburner_heater"] == "Kachel")
 check("no QML warnings or errors", not rig.problems)
 failed = [n for n, ok in results if not ok]
 print("\n%d checks, %s" % (len(results), "%d FAILED" % len(failed) if failed else "ALL PASSED"))

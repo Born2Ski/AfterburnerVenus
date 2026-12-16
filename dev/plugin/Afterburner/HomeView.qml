@@ -13,6 +13,7 @@ Item {
 	height: 352
 
 	Colors { id: c }
+	Words { id: w }
 
 	Dial {
 		x: 20
@@ -20,10 +21,10 @@ Item {
 		to: root.h.to
 		value: root.h.setpoint.value
 		marker: !root.h.fixedPower && root.h.room.valid ? root.h.room.value : NaN
-		caption: root.h.fixedPower ? "Heat power" : "Target"
+		caption: root.h.fixedPower ? w.heatPower_ : w.target_
 		valueText: root.h.setpointText()
 		unit: root.h.fixedPower ? "%" : "°C"
-		detail: root.h.room.valid && !isNaN(root.h.room.value) ? "Cabin " + root.h.room.value.toFixed(1) + " °C" : ""
+		detail: root.h.room.valid && !isNaN(root.h.room.value) ? w.cabin_.arg(root.h.room.value.toFixed(1)) : ""
 		onMoved: function(v) { root.h.setSetpoint(v) }
 	}
 	RoundButton {
@@ -92,7 +93,7 @@ Item {
 			}
 			PluginLabel {
 				anchors.horizontalCenter: parent.horizontalCenter
-				text: root.h.on ? "Stop" : "Start"
+				text: root.h.on ? w.stop_ : w.start_
 				fontSize: 17
 				color: startButton.ink
 			}
@@ -178,8 +179,8 @@ Item {
 		id: readings
 
 		readonly property var list: [
-			[root.h.body, "Heater body", "°C"], [root.h.fan, "Fan", "rpm"],
-			[root.h.glow, "Glow plug", "W"], [root.h.altitude, "Altitude", "m"]
+			[root.h.body, w.body_, "°C"], [root.h.fan, w.fan_, w.rpm_],
+			[root.h.glow, w.glowPlug_, "W"], [root.h.altitude, w.altitude_, "m"]
 		].filter(function(r) { return r[0].shown && r[0].valid })
 
 		x: 388
@@ -287,22 +288,22 @@ Item {
 
 		Tile {
 			icon: "timer"
-			title: root.h.delayIsStart ? "Delayed start" : "Delayed stop"
-			detail: root.h.info.left > 0 ? root.h.duration(root.h.info.left) : "Off"
+			title: root.h.delayIsStart ? w.delayedStart_ : w.delayedStop_
+			detail: root.h.info.left > 0 ? root.h.duration(root.h.info.left) : w.off_
 			lit: root.h.info.left > 0
 			onClicked: root.open("delay")
 		}
 		Tile {
 			icon: "calendar"
-			title: "Schedule"
-			detail: root.h.info.next !== "" ? root.h.info.next : "No starts"
+			title: w.schedule_
+			detail: root.h.info.next !== "" ? root.h.info.next : w.noStarts_
 			lit: root.h.info.next !== ""
 			onClicked: root.open("schedule")
 		}
 		Tile {
 			icon: "snow"
-			title: "Frost"
-			detail: root.h.frost.value === 1 ? "Below " + root.h.number(root.h.frostOn.text) + " °C" : "Off"
+			title: w.frost_
+			detail: root.h.frost.value === 1 ? w.below_.arg(root.h.number(root.h.frostOn.text)) : w.off_
 			lit: root.h.frost.value === 1
 			onClicked: root.open("frost")
 		}

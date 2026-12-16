@@ -21,6 +21,7 @@ So the tab needs **this flow**: with an older one it says "Afterburner flow too 
 |---|---|
 | `Afterburner/HeaterPage.qml` | The tab: chooses the view and scales it from 800 × 352 to the space it gets |
 | `Afterburner/HomeView.qml`, `Dial.qml` | Dial with the cabin temperature, Start/Stop, state with its steps, readings, three tiles |
+| `Afterburner/Words.qml`, `Afterburner_*.ts` | Every text of the tab, in English, and the translations (Dutch so far). A new language is one more `.ts` file |
 | `Afterburner/Arc.qml`, `Icon.qml`, `icon_*.svg` | Rings made of plain boxes, and icons as images. No `QtQuick.Shapes`: on the touchscreen of a Pi 3B+ (VideoCore IV) everything drawn with its curve renderer stayed empty in v1.7~1 |
 | `Afterburner/DelayView.qml`, `ScheduleView.qml`, `TimerView.qml`, `FrostView.qml` | The pages behind the tiles |
 | `Afterburner/HeaterCard.qml` | The Switches pane card |
@@ -43,7 +44,7 @@ Then `build.sh` copies `Afterburner.json` into the package (`../plugin/`); it re
 
 The build is reproducible: the same source gives the same `Afterburner.json`. The file times inside it follow the
 contents: Qt keeps compiled pages on disk by that time, and would show the old pages after an update if it stayed the same. The test needs
-`flows/afterburner.json` (`flows/build_flows.py`) and takes about 2 minutes: 57 checks, every page tapped through,
+`flows/afterburner.json` (`flows/build_flows.py`) and takes about 2 minutes: 66 checks, every page tapped through,
 and what reaches the heater compared with what the heater's web page sends.
 
 ## Test on the Pi 2

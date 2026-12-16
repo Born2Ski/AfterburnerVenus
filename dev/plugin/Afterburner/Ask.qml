@@ -6,8 +6,8 @@ Rectangle {
 	id: root
 
 	property string title
-	property string noText: "Cancel"
-	property string yesText: "OK"
+	property string noText: w.cancel_
+	property string yesText: w.ok_
 	default property alias content: middle.data
 	signal yes()
 	signal no()
@@ -16,6 +16,7 @@ Rectangle {
 	color: Qt.alpha("#000000", 0.66)
 
 	Colors { id: c }
+	Words { id: w }
 
 	MouseArea { anchors.fill: parent }          // nothing behind the question can be touched
 

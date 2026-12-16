@@ -7,10 +7,11 @@ PluginCard {
 
 	title: "Afterburner"
 	iconSource: Qt.resolvedUrl("flame.svg")
-	status: !heater.found ? "Not found" : heater.status.text
+	status: !heater.found ? w.notFound_ : heater.status.text
 
 	HeaterData { id: heater }
 	Colors { id: c }
+	Words { id: w }
 
 	PluginLabel {
 		x: root.contentMargin
@@ -29,7 +30,7 @@ PluginCard {
 		PluginLabel {
 			width: parent.width
 			horizontalAlignment: Text.AlignHCenter
-			text: heater.fixedPower ? "Heat power" : "Target"
+			text: heater.fixedPower ? w.heatPower_ : w.target_
 			fontSize: 15
 			color: c.dim
 		}
@@ -71,7 +72,7 @@ PluginCard {
 			Icon { name: heater.on ? "flame" : "power"; size: 24; ink: heater.on ? "hot" : "white" }
 			PluginLabel {
 				anchors.verticalCenter: parent.verticalCenter
-				text: heater.on ? "Stop" : "Start"
+				text: heater.on ? w.stop_ : w.start_
 				fontSize: 18
 				color: heater.on ? c.hot : "#ffffff"
 			}

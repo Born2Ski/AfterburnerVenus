@@ -93,7 +93,7 @@ Item {
 			if (++polls > 85) {                             // about 10 s
 				stop()
 				root.phase = ""
-				root.problem = "Not saved: no answer from the heater"
+				root.problem = w.notSaved_
 				return
 			}
 			if (root.phase === "select" && info.sel === root.number && d !== null && root.settled(d)) {
@@ -115,7 +115,7 @@ Item {
 				stop()
 				root.phase = ""
 				if (info.st > 3) {
-					root.problem = "Overlaps timer " + (info.st - 3) + ", so the heater switched it off"
+					root.problem = w.overlaps_.arg(info.st - 3)
 					root.was = info.t[root.number]
 				} else {
 					root.back()
@@ -128,9 +128,10 @@ Item {
 	height: 352
 
 	Colors { id: c }
+	Words { id: w }
 
 	Header {
-		title: "Timer " + (root.number + 1)
+		title: w.timer_.arg(root.number + 1)
 		onBack: root.leave()
 
 		PluginLabel {
@@ -141,7 +142,7 @@ Item {
 			color: c.critical
 		}
 		Pill {
-			text: root.phase !== "" ? "Saving…" : "Save"
+			text: root.phase !== "" ? w.saving_ : w.save_
 			look: "on"
 			enabled: root.changed && root.phase === ""
 			onClicked: root.save()
@@ -151,7 +152,7 @@ Item {
 	PluginLabel {
 		anchors.centerIn: parent
 		visible: root.was === null
-		text: "Reading the timer from the heater…"
+		text: w.readingTimer_
 		fontSize: 18
 		color: c.dim
 	}
@@ -167,7 +168,7 @@ Item {
 			spacing: 8
 
 			Repeater {
-				model: [[0, "Start and stop", "both"], [2, "Start only", "start"], [1, "Stop only", "stop"], [3, "Set temperature", "temperature"]]
+				model: [[0, w.startAndStop_, "both"], [2, w.startOnly_, "start"], [1, w.stopOnly_, "stop"], [3, w.setTemperature_, "temperature"]]
 
 				Pill {
 					required property var modelData
@@ -217,14 +218,14 @@ Item {
 			TimeBox {
 				width: root.action === 2 ? 372 : 181
 				visible: root.action !== 1
-				title: "Start"
+				title: w.start_
 				minutes: root.start
 				onPicked: function(m) { root.start = m }
 			}
 			TimeBox {
 				width: root.action === 1 ? 372 : 181
 				visible: root.action !== 2
-				title: "Stop"
+				title: w.stop_
 				minutes: root.stop
 				onPicked: function(m) { root.stop = m }
 			}
@@ -241,7 +242,7 @@ Item {
 			PluginLabel {
 				x: 14
 				y: 11
-				text: "Days"
+				text: w.days_
 				fontSize: 15
 				color: c.dim
 			}
@@ -253,8 +254,8 @@ Item {
 
 				Repeater {
 					model: root.days === 5 || (root.was !== null && root.was[3] === 5)
-							? [[1, "Once"], [2, "Every day"], [3, "Mon–Fri"], [4, "Sat–Sun"], [5, "As set"], [0, "Off"]]
-							: [[1, "Once"], [2, "Every day"], [3, "Mon–Fri"], [4, "Sat–Sun"], [0, "Off"]]
+							? [[1, w.once_], [2, w.everyDay_], [3, w.monFri_], [4, w.satSun_], [5, w.asSet_], [0, w.off_]]
+							: [[1, w.once_], [2, w.everyDay_], [3, w.monFri_], [4, w.satSun_], [0, w.off_]]
 
 					Pill {
 						required property var modelData
@@ -280,7 +281,7 @@ Item {
 			PluginLabel {
 				x: 14
 				anchors.verticalCenter: parent.verticalCenter
-				text: "Temperature"
+				text: w.temperature_
 				fontSize: 15
 				color: c.dim
 			}
@@ -297,7 +298,7 @@ Item {
 				width: 110
 				anchors.verticalCenter: parent.verticalCenter
 				horizontalAlignment: Text.AlignHCenter
-				text: root.temp === 0 ? "Usual" : root.temp > 0 ? root.temp + " °C" : "Power"
+				text: root.temp === 0 ? w.usual_ : root.temp > 0 ? root.temp + " °C" : w.power_
 				fontSize: 20
 			}
 			RoundButton {
@@ -313,9 +314,9 @@ Item {
 
 	Ask {
 		visible: root.asking
-		title: "Save the changes to timer " + (root.number + 1) + "?"
-		noText: "Discard"
-		yesText: "Save"
+		title: w.saveChanges_.arg(root.number + 1)
+		noText: w.discard_
+		yesText: w.save_
 		onNo: root.back()
 		onYes: root.save()
 	}

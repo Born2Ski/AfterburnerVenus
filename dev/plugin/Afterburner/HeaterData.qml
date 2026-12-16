@@ -9,6 +9,7 @@ QtObject {
 	// The rows in the order of ROW_IDS in flows/build_flows.py: node 100 is the first. (Checked by build_plugin.py.)
 	readonly property var rowIds: ["heater", "target", "power", "mode", "room", "status", "body", "supply", "fuelrate", "pump"] // @rows
 
+	property Words w: Words {}
 	property var uids: ({})
 
 	property PluginDeviceModel devices: PluginDeviceModel {
@@ -120,8 +121,9 @@ QtObject {
 	readonly property bool delayIsStart: info.kind !== "" ? info.kind === "Awake" : state === 0 || (error && !on)
 	readonly property HeaterRow delay: delayIsStart ? delayStart : delayStop
 
-	function duration(min) {
-		return min < 60 ? min + " min" : Math.floor(min / 60) + " h" + (min % 60 ? " " + (min % 60) + " min" : "")
+	function duration(min, brief) {
+		return min < 60 ? w.minutes_.arg(min) : min % 60 === 0 ? w.hours_.arg(min / 60)
+			: (brief ? w.hoursMinutesShort_ : w.hoursMinutes_).arg(Math.floor(min / 60)).arg(min % 60)
 	}
 	function clock(min) {
 		const m = ((min % 1440) + 1440) % 1440
@@ -130,8 +132,8 @@ QtObject {
 	function number(label) { return parseInt(label, 10) }
 
 	// The steps of a start and of a stop, by RunState.
-	readonly property var startSteps: [["Glow", 9], ["Ignite", 2, 3], ["Flame", 4], ["Running", 5]]
-	readonly property var stopSteps: [["Stopping", 6, 11], ["Shut down", 7], ["Cool", 8, 12]]
+	readonly property var startSteps: [[w.stepGlow_, 9], [w.stepIgnite_, 2, 3], [w.stepFlame_, 4], [w.stepRunning_, 5]]
+	readonly property var stopSteps: [[w.stepStopping_, 6, 11], [w.stepShutDown_, 7], [w.stepCool_, 8, 12]]
 	function stepOf(list) {
 		for (let i = 0; i < list.length; ++i) {
 			if (list[i].indexOf(state) > 0) {
@@ -143,7 +145,7 @@ QtObject {
 	readonly property bool starting: stepOf(startSteps) >= 0
 	readonly property bool stopping: stepOf(stopSteps) >= 0
 	readonly property bool busy: (starting && state !== 5) || stopping
-	readonly property string note: error ? "Press Start to clear the error and try again"
-		: info.left > 0 ? (delayIsStart ? "Starts in " : "Stops in ") + duration(info.left)
-		: state === 0 && info.next !== "" ? "Next start " + info.next : ""
+	readonly property string note: error ? w.clearError_
+		: info.left > 0 ? (delayIsStart ? w.startsIn_ : w.stopsIn_).arg(duration(info.left))
+		: state === 0 && info.next !== "" ? w.nextStart_.arg(info.next) : ""
 }
