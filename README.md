@@ -30,6 +30,14 @@ chosen at install and at every update; after changing the GX language, run
 If the heater is set to fixed-power mode on its own screen or app, a Heat Power slider (0–100 %)
 takes the place of Heat Target. Rows for sensors that are not fitted stay hidden.
 
+**Heater tab (test build, Venus OS v3.90 beta 19).** On Venus OS v3.90 the package also adds a
+**Heater** page to the navigation bar of the new UI, and an Afterburner card to the Switches pane:
+a dial for the setpoint, a Start/Stop button with the start-up steps, the readings, and pages for
+the delayed start and stop, the timers and frost protection, with buttons instead of on/off
+switches. It works through the same flow, so the cards above keep working next to it. On older
+Venus OS only the cards are installed. The tab is built for gui-v2 v1.4.6 (beta 19); the next betas
+change how such tabs are named and installed, so a later beta may not show it until it is rebuilt.
+
 ## Safety: it controls a fuel-burning appliance
 
 - **A restart never starts the heater.** After a reboot, a power cut or a Node-RED restart the
@@ -101,7 +109,8 @@ the flow sends it nothing but a status request (`Refresh`) and reads its timers.
 PackageManager runs the install again at the next boot; nothing to do.
 
 **Beta versions** are published under the tag `beta`, for testing. Install one by hand with the
-commands under *Install*, replacing `latest` by `beta` (three times). PackageManager keeps
+commands under *Install*, replacing `latest` by `beta` (three times). The Heater tab test build is
+on the branch `heater-tab`: replace `latest` by `heater-tab` the same way. PackageManager keeps
 following `latest` and does not go back to an older version by itself; to return to the release,
 run the same commands with `latest` again.
 
@@ -111,8 +120,8 @@ run the same commands with `latest` again.
 /data/AfterburnerVenus/setup uninstall
 ```
 
-This takes the Afterburner tab out of Node-RED (your other flows stay) and the cards disappear
-from the Switch pane. The heater is not affected.
+This takes the Afterburner tab out of Node-RED (your other flows stay), the cards disappear
+from the Switch pane and the Heater tab from the navigation bar. The heater is not affected.
 
 ## Files
 
@@ -120,6 +129,7 @@ from the Switch pane. The heater is not affected.
 |---|---|
 | `setup` | SetupHelper script: install, update, uninstall |
 | `install-flow.js` | Puts the Afterburner tab into Node-RED, or takes it out, leaving other flows alone |
+| `install-tab.sh`, `plugin/Afterburner.json` | The Heater tab for the new UI on Venus OS v3.90 (built from `dev/plugin`), and what adds or removes it |
 | `flows/afterburner.json`, `flows/afterburner.nl.json` | The Node-RED flow, in English and Dutch (same nodes) |
 | `version`, `gitHubInfo`, `firstCompatibleVersion`, `AUTO_INSTALL` | PackageManager's package files |
 | `dev/` | The source the flows are built from, the tests and a clickable mockup (see `dev/README.md`). Not used on the GX |

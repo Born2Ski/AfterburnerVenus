@@ -84,12 +84,18 @@ if [ "$scriptAction" == 'INSTALL' ] && ! $installFailed ; then
     fi
 fi
 
+# The Heater tab in the New UI (Venus OS v3.90 and newer). The flow works without it, so a problem here is only logged.
+if [ "$scriptAction" == 'INSTALL' ] && ! $installFailed ; then
+    logMessage "$("$scriptDir/install-tab.sh" install 2>&1)"
+fi
+
 # A real removal. A failed install is not undone here: applyFlow changed nothing in that case,
 # so the version that was there before (if any) keeps running.
 if [ "$scriptAction" == 'UNINSTALL' ] && ! $installFailed ; then
     if ! applyFlow remove ; then
         logMessage "ERROR: the Afterburner tab could not be removed; delete it in the Node-RED editor"
     fi
+    logMessage "$("$scriptDir/install-tab.sh" remove 2>&1)"
 fi
 
 endScript

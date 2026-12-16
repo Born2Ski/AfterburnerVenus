@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Afterburner heater tab</title>
+<!-- The design for Venus OS v3.90 and newer: a page of its own in the navigation bar (a gui-v2 plugin).
+     plugin-mockup.html is GENERATED from this file by build_plugin_mockup.py. -->
+<style>
+:root { --page:#f4f3ef; --ink:#1d1d1b; --dim:#64635f; --panel:#fff; --line:#dedcd6; --accent:#2f6fb3; }
+@media (prefers-color-scheme:dark) { :root { --page:#121212; --ink:#ececec; --dim:#a0a0a0; --panel:#1c1c1c; --line:#333; --accent:#73a2d3; } }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+main { max-width:1260px; margin:0 auto; padding:20px 16px 48px; }
+h1 { font-size:24px; line-height:1.2; margin:0 0 4px; }
+.intro { margin:0 0 14px; color:var(--dim); max-width:70ch; }
+.wrap { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
+.device { flex:0 1 820px; width:100%; }
+.fit { width:100%; overflow:hidden; }
+aside { flex:1 1 300px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+h2 { font-size:16px; margin:18px 0 8px; } aside h2:first-child { margin-top:0; }
+.btns { display:flex; flex-wrap:wrap; gap:6px; }
+.btns button { font-size:14px; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:var(--page); }
+.btns button:hover { border-color:var(--accent); }
+aside label { display:flex; gap:8px; align-items:center; margin:6px 0; font-size:15px; }
+#simState { font-size:14px; color:var(--dim); margin:8px 0 0; }
+#log { list-style:none; margin:0; padding:0; font:12px/1.5 ui-monospace,Menlo,monospace; max-height:230px; overflow:auto; border-top:1px solid var(--line); }
+#log li { padding:3px 0; border-bottom:1px solid var(--line); word-break:break-all; }
+#log .t { color:var(--dim); margin-right:6px; } #log .send { color:var(--accent); } #log .skip { color:var(--dim); }
+.tbl { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:15px; }
+th,td { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--line); vertical-align:top; } th { color:var(--dim); font-weight:500; }
+
+/* ---------- the 800x480 screen: sizes and colours of gui-v2's 5-inch theme ---------- */
+.scr { --bg:#000; --tx:#fff; --tx2:#949494; --off:#626262; --card:#141414; --box:#272622; --sep:#252525;
+  --brand:#387dc5; --brandD:#112540; --brandT:#9cc3ea; --hot:#f0962e; --hotD:#482d0e; --crit:#f35c58; --ok:#72b84c; --trk:#2b2b2b;
+  width:800px; height:480px; background:var(--bg); color:var(--tx); position:relative; overflow:hidden; border-radius:6px; margin:10px;
+  box-shadow:0 0 0 10px #0b0b0b; transform-origin:top left; user-select:none; -webkit-user-select:none; font-size:16px; line-height:1.25; }
+.scr.light { --bg:#fff; --tx:#272622; --tx2:#6b6a66; --off:#a9a8a4; --card:#f0efeb; --box:#dcdbd7; --sep:#dcdbd7; --brandD:#c3d8ee; --brandT:#1f5a97; --hotD:#fbdfc0; --trk:#dcdbd7; --hot:#d97a10; --crit:#d63b37; }
+.scr svg.i { width:1em; height:1em; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; display:block; }
+.scr button:focus-visible, .scr [role=slider]:focus-visible { outline:2px solid var(--ok); outline-offset:2px; }
+.top { height:56px; display:flex; align-items:center; justify-content:center; font-size:22px; position:relative; }
+.top button { position:absolute; left:14px; top:4px; width:52px; height:48px; display:grid; place-items:center; font-size:28px; color:var(--brand); }
+.top .wifi { position:absolute; right:22px; font-size:22px; color:var(--tx2); }
+.nav { position:absolute; left:0; right:0; bottom:0; height:72px; display:flex; justify-content:space-around; padding:4px 24px; }
+.nav div { width:112px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-size:14px; color:var(--tx2); }
+.nav svg { font-size:30px; } .nav .on { color:var(--brand); }
+.view { position:absolute; left:0; right:0; top:56px; height:352px; }
+.view[hidden], .scr [hidden] { display:none !important; }
+
+/* home */
+#dial { position:absolute; left:20px; top:0; width:340px; height:348px; touch-action:none; }
+#dial .hit { cursor:pointer; }
+.mid { position:absolute; left:80px; width:220px; top:92px; text-align:center; pointer-events:none; }
+.mid .l { font-size:16px; color:var(--tx2); } .mid .v { font-size:68px; line-height:1.05; font-weight:300; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.mid .v small { font-size:30px; vertical-align:26px; margin-left:2px; color:var(--tx2); letter-spacing:0; } .mid .c { font-size:17px; height:22px; }
+.round { width:56px; height:56px; border-radius:50%; background:var(--brandD); color:var(--brandT); display:grid; place-items:center; font-size:26px; flex:none; }
+.round:active, .pill:active, .tile:active, .row:active { filter:brightness(1.35); }
+.round:disabled { opacity:.35; }
+#dn { position:absolute; left:122px; top:268px; } #up { position:absolute; left:202px; top:268px; }
+.side { position:absolute; left:388px; right:24px; top:6px; bottom:12px; display:flex; flex-direction:column; gap:12px; }
+.act { flex:1; display:flex; align-items:center; gap:20px; }
+#pwr { width:116px; height:116px; border-radius:50%; position:relative; flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  font-size:17px; font-weight:600; background:var(--brandD); color:var(--brandT); transition:background .3s,color .3s; }
+#pwr svg.i { font-size:38px; } #pwr.on { background:var(--hotD); color:var(--hot); } #pwr:active { transform:scale(.96); }
+#pwr svg.ring { position:absolute; inset:0; width:100%; height:100%; } #pwr .ring circle { fill:none; stroke:currentColor; stroke-width:4; }
+#pwr.busy .ring circle { stroke-dasharray:84 260; } #pwr.busy .ring { animation:turn 1.6s linear infinite; }
+@keyframes turn { to { transform:rotate(360deg); } }
+.st { flex:1; } .st b { display:block; font-size:27px; font-weight:500; line-height:1.15; } .st.err b { color:var(--crit); }
+.st p { margin:4px 0 0; font-size:16px; color:var(--tx2); }
+.steps { display:flex; gap:5px; margin-top:12px; } .steps span { flex:1; font-size:13px; color:var(--off); padding-top:9px; position:relative; white-space:nowrap; }
+.steps span::before { content:""; position:absolute; left:0; right:0; top:0; height:5px; border-radius:3px; background:var(--trk); }
+.steps .done::before { background:var(--s); } .steps .now { color:var(--tx); } .steps .now::before { background:var(--s); animation:pulse 1.4s ease-in-out infinite; } .steps .done { color:var(--tx2); }
+@keyframes pulse { 50% { opacity:.35; } }
+.vals { display:flex; border-top:1px solid var(--sep); border-bottom:1px solid var(--sep); padding:8px 0; }
+.vals div { flex:1; font-size:14px; color:var(--tx2); } .vals b { display:block; font-weight:400; font-size:20px; color:var(--tx); font-variant-numeric:tabular-nums; white-space:nowrap; } .vals b small { font-size:14px; color:var(--tx2); }
+.tiles { display:flex; gap:10px; }
+.tile { flex:1; height:118px; border-radius:14px; background:var(--card); display:flex; flex-direction:column; align-items:flex-start; padding:12px; text-align:left; }
+.tile svg { font-size:32px; color:var(--tx2); margin-bottom:auto; } .tile b { font-weight:500; font-size:16px; } .tile i { font-style:normal; font-size:15px; color:var(--tx2); white-space:nowrap; }
+.tile.on { background:var(--brandD); } .tile.on svg { color:var(--brandT); } .tile.on i { color:var(--brandT); }
+
+/* pages inside the tab */
+.head { height:54px; display:flex; align-items:center; gap:12px; padding:0 24px 6px; font-size:20px; }
+.head .back { width:48px; height:48px; margin-left:-10px; display:grid; place-items:center; font-size:28px; color:var(--brandT); } .head .sp { flex:1; }
+.pill { min-height:48px; padding:0 16px; border-radius:12px; background:var(--card); display:inline-flex; align-items:center; justify-content:center; gap:8px; font-size:16px; white-space:nowrap; }
+.pill svg { font-size:22px; } .pill.on { background:var(--brand); color:#fff; } .pill.lit { background:var(--brandD); color:var(--brandT); } .pill:disabled { color:var(--off); }
+.body { position:absolute; left:24px; right:24px; top:54px; bottom:10px; display:flex; gap:20px; }
+.list { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; scrollbar-width:none; }
+.row { width:100%; height:64px; flex:none; border-radius:12px; background:var(--card); display:flex; align-items:center; gap:18px; padding:0 14px 0 18px; text-align:left; }
+.row .tm { width:168px; font-size:23px; font-variant-numeric:tabular-nums; white-space:nowrap; } .row .tm small { font-size:15px; color:var(--tx2); }
+.row .day { flex:1; height:10px; border-radius:5px; background:var(--trk); position:relative; overflow:hidden; } .row .day i { position:absolute; top:0; bottom:0; background:var(--hot); border-radius:5px; min-width:5px; }
+.dots { display:flex; gap:4px; } .dots span { width:25px; height:25px; border-radius:50%; display:grid; place-items:center; font-size:13px; color:var(--off); } .dots .d { background:var(--brandD); color:var(--brandT); }
+.row > svg { font-size:22px; color:var(--tx2); } .row.add { background:none; border:2px dashed var(--trk); color:var(--brandT); gap:10px; justify-content:center; font-size:17px; }
+.box { background:var(--card); border-radius:14px; padding:12px 14px; } .box .pill { min-height:46px; padding:0 13px; background:var(--trk); } .box .pill.on { background:var(--brand); } .box .pill.lit { background:var(--brandD); }
+.box.time { flex:1; display:flex; flex-direction:column; } .box.time .clock { flex:1; } .lab { font-size:15px; color:var(--tx2); display:flex; justify-content:space-between; margin-bottom:8px; } .lab b { color:var(--tx); font-weight:500; }
+.clock { display:flex; align-items:center; justify-content:center; gap:2px; font-size:46px; font-weight:300; font-variant-numeric:tabular-nums; }
+.clock div { display:flex; flex-direction:column; align-items:center; line-height:1; } .clock button { width:72px; height:46px; display:grid; place-items:center; font-size:30px; color:var(--brandT); }
+.seg { display:flex; gap:8px; } .seg .pill { flex:1; padding:0 8px; }
+.stepr { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:20px; } .stepr .round { width:48px; height:48px; font-size:22px; }
+.way { flex:1; border-radius:12px; background:var(--card); padding:10px; text-align:left; font-size:14px; line-height:1.25; display:flex; flex-direction:column; justify-content:space-between; color:var(--tx2); }
+.way svg { width:100%; height:44px; fill:none; stroke:var(--off); stroke-width:3; stroke-linejoin:round; stroke-linecap:round; } .way.on { background:var(--brandD); color:var(--tx); } .way.on svg { stroke:var(--brandT); }
+.rng { position:relative; height:104px; margin:0 18px; touch-action:none; } .rng .bar { position:absolute; left:0; right:0; top:60px; height:12px; border-radius:6px; background:var(--trk); } .rng .fill { position:absolute; top:60px; height:12px; background:linear-gradient(90deg,var(--brand),var(--hot)); }
+.rng .h { position:absolute; top:0; width:72px; margin-left:-36px; height:96px; text-align:center; font-size:13px; color:var(--tx2); cursor:grab; } .rng .h b { display:block; font-size:22px; font-weight:500; color:var(--tx); white-space:nowrap; } .rng .h::after { content:""; position:absolute; left:22px; top:52px; width:28px; height:28px; border-radius:50%; background:#fff; box-shadow:0 0 0 4px var(--c); }
+.blocks { display:flex; gap:4px; height:34px; touch-action:none; cursor:pointer; } .blocks i { flex:1; border-radius:5px; background:var(--trk); } .blocks .b { background:var(--brand); }
+.over { position:absolute; inset:0; background:rgba(0,0,0,.66); display:grid; place-items:center; z-index:5; } .dlg { background:var(--card); border-radius:16px; padding:18px 22px; min-width:340px; text-align:center; box-shadow:0 0 0 1px var(--sep); } .dlg p { margin:0 0 14px; font-size:19px; } .dlg .seg { margin-top:14px; }
+.off { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:var(--tx2); font-size:17px; } .off svg { font-size:64px; } .off b { font-size:26px; font-weight:500; color:var(--tx); }
+.pane { position:absolute; left:0; right:0; top:56px; bottom:0; padding:0 24px 16px; background:var(--bg); z-index:3; } .pane .card { width:368px; height:100%; border-radius:12px; background:var(--card); padding:16px; display:flex; flex-direction:column; gap:12px; } .pane .t { display:flex; gap:8px; align-items:center; font-size:16px; } .pane .s { font-size:25px; margin-bottom:auto; } .pane .pill { background:var(--brand); color:#fff; } .pane .pill.stop { background:var(--hotD); color:var(--hot); } .pane .stepr { font-size:46px; font-weight:300; margin-bottom:auto; } .pane .stepr .round { width:56px; height:56px; font-size:26px; }
+.msg { color:var(--crit); font-size:15px; }
+@media (prefers-reduced-motion:reduce) { .scr * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Afterburner heater tab</h1>
+  <p class="intro">Design for Venus OS v3.90 at 800 × 480. Tap and drag as on the touchscreen: the real v1.6.1 flow code runs behind it, with a simulated heater.</p>
+  <div class="wrap">
+    <section class="device">
+      <div class="fit" id="fit"><div class="scr" id="scr">
+        <div class="top"><button id="paneBtn" aria-label="Switches pane"></button><span id="clock"></span><span class="wifi" id="wifi"></span></div>
+        <div class="view" id="home">
+          <svg id="dial" viewBox="0 0 340 348" role="slider" tabindex="0" aria-label="Target"></svg>
+          <div class="mid"><div class="l" id="mL"></div><div class="v" id="mV"></div><div class="c" id="mC"></div></div>
+          <button class="round" id="dn" aria-label="Lower"></button><button class="round" id="up" aria-label="Higher"></button>
+          <div class="side">
+            <div class="act"><button id="pwr"><svg class="ring" viewBox="0 0 116 116"><circle cx="58" cy="58" r="55"/></svg><span id="pI"></span><span id="pT"></span></button>
+              <div class="st" id="st"><b id="sT"></b><p id="sP"></p><div class="steps" id="sS"></div></div></div>
+            <div class="vals" id="vals"></div>
+            <div class="tiles" id="tiles"></div>
+          </div>
+        </div>
+        <div class="view" id="sub" hidden></div>
+        <div id="pane" class="pane" hidden></div>
+        <div id="over" hidden></div>
+        <div class="nav" id="nav"></div>
+      </div></div>
+      <h2>Where each v1.6.1 control went</h2>
+      <div class="tbl"><table>
+        <tr><th>v1.6.1</th><th>New tab</th></tr>
+        <tr><td>Diesel Heater Off / On</td><td>Round Start / Stop button</td></tr>
+        <tr><td>Heat Target, or Heat Power in fixed mode</td><td>Dial: drag the ring, or tap − and +</td></tr>
+        <tr><td>Heater Activity</td><td>State text with start-up and cool-down steps; errors in red</td></tr>
+        <tr><td>Heater status card</td><td>Readings next to the dial while the heater is not stopped; cabin temperature in the dial</td></tr>
+        <tr><td>Options and the three Details switches</td><td>Gone: three tiles open the pages and show their state</td></tr>
+        <tr><td>Delayed Start/Stop</td><td>Delayed start tile: one tap on a time, countdown ring, Cancel</td></tr>
+        <tr><td>Schedule, 14 timers, Save, Status</td><td>Schedule tile: a list of the timers in use, then one page per timer</td></tr>
+        <tr><td>Sync Heater Clock</td><td>Clock button on the Schedule page</td></tr>
+        <tr><td>Frost Mode and its 7 settings</td><td>Frost tile: one page, with a temperature range to drag</td></tr>
+      </table></div>
+    </section>
+    <aside>
+      <h2>Simulated heater</h2>
+      <div class="btns">
+        <button data-sim="online">Power on</button><button data-sim="offline">Power loss</button><button data-sim="fault">Fault E-08</button>
+        <button data-sim="delayend">Skip to the last minute of a delay</button><button data-mode="0">Fixed power mode</button><button data-mode="1">Thermostat mode</button>
+      </div>
+      <p id="simState"></p>
+      <h2>Screen</h2>
+      <label><input type="checkbox" id="optLight"> Light mode</label>
+      <label><input type="checkbox" id="optRo"> Seen from Remote Console or VRM (view only)</label>
+      <h2>What is sent to the heater</h2>
+      <ul id="log"></ul>
+    </aside>
+  </div>
+</main>
+
+<script>
+{
+const DATA = /*@DATA@*/null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- Node-RED stand-in and simulated heater (as in mockup.template.html) ----------
+const ctx = () => { const m = {}; return { get: (k) => m[k], set: (k, v) => { m[k] = v; } }; };
+const flowCtx = ctx(), heaterCtx = ctx(), uiCtx = ctx(), simCtx = ctx(), optCtx = ctx();
+const mk = (src) => new Function('msg', 'flow', 'context', 'node', 'setTimeout', 'clearTimeout', 'Date', src);
+const fnHeater = mk(DATA.src.fromHeater), fnUi = mk(DATA.src.uiToHeater), fnSim = mk(DATA.src.simulator), fnOpt = mk(DATA.src.options);
+const call = (fn, m, c, node) => fn(m, flowCtx, c, node, setTimeout, clearTimeout, Date);
+function log(text, cls) {
+  const li = document.createElement('li');
+  li.innerHTML = '<span class="t">' + new Date().toTimeString().slice(0, 8) + '</span><span class="' + (cls || '') + '"></span>';
+  li.lastChild.textContent = text; $('log').prepend(li);
+  while ($('log').children.length > 80) { $('log').lastChild.remove(); }
+}
+function publish(m, fromFlow) {
+  if (fromFlow && !/TQuery|Refresh/.test(m.topic + m.payload)) { log('→ ' + m.topic + '  ' + m.payload, 'send'); }
+  setTimeout(() => {
+    const t = String(m.topic);
+    if (/^AfterburnerSIM\/(cmd\/|JSONin$)/.test(t)) { runSim({ topic: t, payload: m.payload }); }
+    if (/^[^/]+\/(status|sts\/.+|JSONout)$/.test(t)) { runHeater({ topic: t, payload: m.payload, retain: false }); runOpt({ topic: t, payload: m.payload, retain: false }); }
+  }, 30);
+}
+const deliver = (res, order) => (res || []).forEach((port, i) => [].concat(port || []).forEach((m) => {
+  if (m) { if (i < order.length) { toWidget(order[i], m.payload); } else { publish(m, order.length > 0); } } }));
+const idle = { status: () => {}, send: () => {} };
+function runHeater(m) { deliver(call(fnHeater, m, heaterCtx, idle), DATA.roleOrder); render(); }
+function runOpt(m) { deliver(call(fnOpt, m, optCtx, idle), DATA.optOrder); render(); }
+function runUi(m) { call(fnUi, m, uiCtx, { status: (s) => { if (s && s.text && s.text.indexOf('ignored') === 0) { log(s.text, 'skip'); } },
+  send: (a) => { [].concat(a[0] || []).forEach((x) => publish(x, true)); if (a[1]) { runHeater(a[1]); } } }); }
+function runSim(m) { deliver(call(fnSim, m, simCtx, { status: (s) => { $('simState').textContent = 'Heater: ' + (s && s.text || ''); }, send: () => {} }), []); }
+
+// ---------- the virtual switches: the same values the plugin reads and writes on D-Bus ----------
+const R = {}, W = {}, outTopic = { 0: 'state', 1: 'state', 3: 'temperature', 6: 'selected', 7: 'value' };
+DATA.layout.cards.forEach((c) => c.rows.forEach((r) => { R[r.role] = r;
+  W[r.role] = { value: r.node === 'switch' ? (r.initial !== undefined && r.type !== 6 && r.type !== 1 ? r.initial : 0) : null,
+    s: { ShowUIControl: r.hidden_at_start ? 0 : 2, DimmingMin: r.min, DimmingMax: r.max, StepSize: r.step, ShowUIInput: r.source === 'status' ? 2 : 0 } }; }));
+function setSwitch(role, v) {
+  if (W[role].value === v) { return; }
+  W[role].value = v;
+  setTimeout(() => (R[role].logic === 'options' ? runOpt : runUi)({ topic: 'ab-' + role + '/' + outTopic[R[role].type], payload: v }), 0);
+}
+function toWidget(role, p) {
+  if (p === null || typeof p !== 'object') { if (R[role].node === 'switch') { setSwitch(role, p); } else { W[role].value = p; } return; }
+  Object.keys(p).forEach((k) => {
+    if (k === 'Value') { W[role].value = p[k]; } else if (/\/(State|Dimming)$/.test(k)) { setSwitch(role, p[k]); } else { W[role].s[k.split('/').pop()] = p[k]; } });
+}
+// A touch on the new page.
+const touch = setSwitch;
+const labels = (role) => W[role].s.Labels || R[role].labels;
+const text = (role) => labels(role)[W[role].value] || '';
+const name = (role) => W[role].s.CustomName || '';
+const pend = {};                                        // a change shown at once, sent when the finger rests
+const val = (role) => (pend[role] ? pend[role].v : W[role].value);
+function stage(role, v, ms) {
+  if (pend[role]) { clearTimeout(pend[role].t); }
+  pend[role] = { v: v, t: setTimeout(() => { touch(role, v); pend[role].t = setTimeout(() => { delete pend[role]; render(); }, 400); }, ms === undefined ? 900 : ms) };
+  render();
+}
+
+// ---------- icons: single colour, 24 x 24 ----------
+const I = {
+  flame: '<path d="M12 3c.6 3.4 5.5 5.6 5.5 11a5.5 5.5 0 0 1-11 0c0-2 .9-3.500 2-4.700.3 1.500 1 2.200 1.800 2.500C10 8.600 10.500 5.500 12 3z"/>',
+  power: '<path d="M12 3.500v8"/><path d="M7 6.800a7.500 7.500 0 1 0 10 0"/>',
+  snow: '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.800 4.500 12 6.700l2.200-2.200M9.800 19.500l2.200-2.200 2.200 2.200M4.200 11l3-.8-.8-3M19.800 13l-3 .8.8 3M19.800 11l-3-.8.8-3M4.200 13l3 .8-.8 3"/>',
+  timer: '<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 1.700M9.500 3h5"/>',
+  cal: '<rect x="4" y="5.500" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v4M15.500 3v4M8 14h2.500M13.500 14H16M8 17.300h2.500"/>',
+  clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.300 2"/>', sync: '<path d="M19.500 9A8 8 0 0 0 5 8M4.500 15A8 8 0 0 0 19 16M5 3.800V8h4.200M19 20.200V16h-4.200"/>',
+  minus: '<path d="M5.500 12h13"/>', plus: '<path d="M5.500 12h13M12 5.500v13"/>', back: '<path d="M14.500 5.500 8 12l6.500 6.500"/>', next: '<path d="M9.500 5.500 16 12l-6.500 6.500"/>',
+  upc: '<path d="m6 14.500 6-6 6 6"/>', dnc: '<path d="m6 9.500 6 6 6-6"/>', wifi: '<path d="M3.500 9.500a12 12 0 0 1 17 0M6.500 13a7.800 7.800 0 0 1 11 0M9.500 16.400a3.600 3.600 0 0 1 5 0"/><circle cx="12" cy="19" r=".6"/>',
+  nolink: '<path d="M4 4l16 16M6.500 13a7.800 7.800 0 0 1 4.300-2.200M3.500 9.500a12 12 0 0 1 4-2.600M12 6a12 12 0 0 1 8.500 3.500M14.600 11.200a7.800 7.800 0 0 1 2.900 1.800"/><circle cx="12" cy="18" r=".6"/>',
+  pane: '<rect x="4" y="5" width="16" height="6" rx="2"/><rect x="4" y="13.500" width="16" height="6" rx="2"/>',
+  brief: '<path d="M5 17.500a9 9 0 1 1 14 0M12 13l4-4"/>', over: '<rect x="3.500" y="5" width="7" height="5.500" rx="1.500"/><rect x="13.500" y="5" width="7" height="5.500" rx="1.500"/><rect x="8.500" y="14.500" width="7" height="5.500" rx="1.500"/><path d="M7 10.500v2h10v-2M12 12.500v2"/>',
+  bell: '<path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10.500 20.500h3"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.500v2.700M12 17.800v2.700M3.500 12h2.700M17.800 12h2.700M6 6l1.900 1.900M16.100 16.100 18 18M18 6l-1.900 1.900M7.900 16.100 6 18"/>',
+  both: '<path d="M4 12h16M4 8v8M20 8v8"/>', start: '<path d="M8 5.500v13l10-6.500z"/>', stop: '<rect x="6.500" y="6.500" width="11" height="11" rx="1.500"/>', temp: '<path d="M14.500 14V5.500a2.500 2.500 0 0 0-5 0V14a4.200 4.200 0 1 0 5 0z"/>'
+};
+const ic = (n) => '<svg class="i" viewBox="0 0 24 24">' + I[n] + '</svg>';
+
+// ---------- what the heater is doing ----------
+const START = [['Glow', 9], ['Ignite', 2, 3], ['Flame', 4], ['Running', 5]], END = [['Stopping', 6, 11], ['Shut down', 7], ['Cool', 8, 12]];
+const fixed = () => W.power.s.ShowUIControl !== 0 && W.target.s.ShowUIControl === 0;
+const online = () => W.status.value !== null && W.status.value !== 13;
+const on = () => W.heater.value === 1;
+const toMin = (t) => { const m = String(t).match(/(\d+):(\d+)/); return m ? +m[1] * 60 + +m[2] : 0; };
+const hhmm = (m) => ('0' + Math.floor(m / 60) % 24).slice(-2) + ':' + ('0' + m % 60).slice(-2);
+const shown = (role) => W[role].s.ShowUIInput !== 0 && W[role].value !== null;
+const delayRole = () => (W.status.value === 0 || (W.status.value >= 14 && !on()) ? 'delaystart' : 'delaystop');
+const delayMin = () => { if (!W.delayleft.s.ShowUIInput && !(flowCtx.get('abo') || {}).dl) { return 0; }
+  const m = String(text('delayleft')).match(/(?:(\d+) h)? ?(?:(\d+) min)?/); return m ? (+m[1] || 0) * 60 + (+m[2] || 0) : 0; };
+const nextStart = () => (name('schedopen').match(/next (.+)$/) || [])[1];
+const heaterClock = () => (name('clocksync').match(/(\d\d:\d\d)/) || [])[1];
+const deg = (role) => parseInt(labels(role)[val(role)], 10);
+
+// ---------- home ----------
+const ui = { view: 'home', ro: false, pane: false, ed: null, pick: null, ask: false, busy: false };
+const polar = (r, a) => [170 + r * Math.cos(a * Math.PI / 180), 172 + r * Math.sin(a * Math.PI / 180)].map((x) => x.toFixed(1)).join(' ');
+const arc = (r, a, b) => 'M' + polar(r, a) + 'A' + r + ' ' + r + ' 0 ' + (b - a > 180 ? 1 : 0) + ' 1 ' + polar(r, b);
+const mix = (f) => { const c = [[56, 125, 197], [240, 150, 46], [243, 92, 88]], i = f < .6 ? 0 : 1, t = i ? (f - .6) / .4 : f / .6; return 'rgb(' + c[i].map((x, k) => Math.round(x + (c[i + 1][k] - x) * t)) + ')'; };
+const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
+const range = () => { const s = W[fixed() ? 'power' : 'target'].s; return { lo: +s.DimmingMin, hi: +s.DimmingMax, step: fixed() ? 5 : +s.StepSize || .5 }; };
+function setTarget(v) { const r = range(); stage(fixed() ? 'power' : 'target', Math.max(r.lo, Math.min(r.hi, Math.round(v / r.step) * r.step)), 250); }
+function dial() {
+  const r = range(), v = val(fixed() ? 'power' : 'target'), f = Math.max(0, Math.min(1, (v - r.lo) / (r.hi - r.lo))), end = 135 + 270 * f, N = Math.max(1, Math.round(f * 60));
+  let h = '<path d="' + arc(140, 135, 405) + '" fill="none" stroke="var(--trk)" stroke-width="20" stroke-linecap="round"/>';
+  if (f > 0) { h += '<circle cx="' + polar(140, 135).split(' ')[0] + '" cy="' + polar(140, 135).split(' ')[1] + '" r="10" fill="' + mix(0) + '"/>'; }
+  for (let i = 0; i < N && f > 0; i++) { h += '<path d="' + arc(140, 135 + 270 * f * i / N, Math.min(end, 135 + 270 * f * (i + 1) / N + .6)) + '" fill="none" stroke="' + mix(f * i / N) + '" stroke-width="20"/>'; }
+  if (!fixed() && shown('room')) { const c = Math.max(0, Math.min(1, (W.room.value - r.lo) / (r.hi - r.lo))), a = 135 + 270 * c;
+    h += '<path d="M' + polar(124, a) + 'L' + polar(116, a - 3.2) + 'L' + polar(116, a + 3.2) + 'Z" fill="var(--tx)" stroke="var(--tx)" stroke-width="3" stroke-linejoin="round"/>'; }
+  const p = polar(140, end).split(' ');
+  h += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="17" fill="#fff" stroke="' + mix(f) + '" stroke-width="5"/>';
+  put($('dial'), h + '<path class="hit" d="' + arc(140, 130, 410) + '" fill="none" stroke="transparent" stroke-width="64"/>');
+  $('dial').setAttribute('aria-valuenow', v); $('dial').setAttribute('aria-valuemin', r.lo); $('dial').setAttribute('aria-valuemax', r.hi);
+  put($('mL'), fixed() ? 'Heat power' : 'Target'); put($('mV'), fixed() ? Math.round(v) + '<small>%</small>' : (+v).toFixed(1) + '<small>°C</small>');
+  put($('mC'), shown('room') ? 'Cabin ' + (+W.room.value).toFixed(1) + ' °C' : '');
+}
+function situation() {
+  const s = W.status.value, left = delayMin(), err = s >= 14;
+  const set = [START, END].find((x) => x.some((y) => y.indexOf(s) > 0)), at = set ? set.findIndex((y) => y.indexOf(s) > 0) : -1;
+  let p = '';
+  if (err) { p = ui.ro ? '' : 'Press Start to clear the error and try again'; }
+  else if (left) { p = (delayRole() === 'delaystart' ? 'Starts in ' : 'Stops in ') + text('delayleft'); }
+  else if (s === 0) { p = nextStart() ? 'Next start ' + nextStart() : ''; }
+  return { title: text('status'), err: err, p: p, set: set, at: at, busy: !!set && s !== 5 };
+}
+function home() {
+  dial();
+  const q = situation();
+  $('pwr').className = (on() ? 'on' : '') + (q.busy ? ' busy' : ''); $('pwr').disabled = ui.ro;
+  put($('pI'), ic(on() ? 'flame' : 'power')); put($('pT'), ui.ro ? (on() ? 'On' : 'Off') : (on() ? 'Stop' : 'Start'));
+  $('st').className = 'st' + (q.err ? ' err' : ''); put($('sT'), esc(q.title)); put($('sP'), esc(q.p)); $('sP').hidden = !q.p;
+  $('sS').hidden = !q.set; $('sS').style.setProperty('--s', q.set === END ? 'var(--brand)' : 'var(--hot)');
+  put($('sS'), q.set ? q.set.map((x, i) => '<span class="' + (i < q.at || W.status.value === 5 ? 'done' : i === q.at ? 'now' : '') + '">' + x[0] + '</span>').join('') : '');
+  const vals = [['body', 'Heater body', '°C'], ['fan', 'Fan', 'rpm'], ['glowp', 'Glow plug', 'W'], ['altitude', 'Altitude', 'm']].filter((x) => shown(x[0]));
+  $('vals').hidden = !vals.length; put($('vals'), vals.map((x) => '<div><b>' + Math.round(W[x[0]].value) + ' <small>' + x[2] + '</small></b>' + x[1] + '</div>').join(''));
+  const left = delayMin(), tile = (v, i, n, s, lit) => '<button class="tile' + (lit ? ' on' : '') + '" data-go="' + v + '">' + ic(i) + '<b>' + n + '</b><i>' + esc(s) + '</i></button>';
+  put($('tiles'), tile('delay', 'timer', delayRole() === 'delaystart' ? 'Delayed start' : 'Delayed stop', left ? text('delayleft') : 'Off', left) +
+    tile('sched', 'cal', 'Schedule', nextStart() || 'No starts', nextStart()) + tile('frost', 'snow', 'Frost', val('frost') ? 'Below ' + deg('froston') + ' °C' : 'Off', val('frost')));
+  $('dn').hidden = $('up').hidden = ui.ro;
+}
+
+// ---------- the pages behind the tiles ----------
+const head = (t, right) => '<div class="head"><button class="back" data-act="back" aria-label="Back">' + ic('back') + '</button><span>' + t + '</span><span class="sp"></span>' + (right || '') + '</div>';
+const pill = (act, v, t, cls, i) => '<button class="pill ' + (cls || '') + '" data-act="' + act + '" data-v="' + v + '">' + (i ? ic(i) : '') + esc(t) + '</button>';
+const VIEWS = {
+  delay() {
+    const role = delayRole(), start = role === 'delaystart', left = delayMin(), idx = val(role), all = [0, 15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480];
+    const f = left ? Math.min(1, left / Math.max(left, all[W[role].value] || left)) : 0, C = 2 * Math.PI * 92;
+    return head(start ? 'Delayed start' : 'Delayed stop') + '<div class="body"><div style="width:230px;text-align:center;position:relative">' +
+      '<svg viewBox="0 0 210 210" style="width:210px;height:210px;transform:rotate(-90deg)"><circle cx="105" cy="105" r="92" fill="none" stroke="var(--trk)" stroke-width="14"/>' +
+      (f ? '<circle cx="105" cy="105" r="92" fill="none" stroke="var(--brand)" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + (C * f).toFixed(0) + ' 999"/>' : '') + '</svg>' +
+      '<div style="position:absolute;left:0;right:0;top:74px"><div style="font-size:' + (left ? 30 : 24) + 'px;font-weight:300">' + (left ? esc(text('delayleft')) : 'Not set') + '</div><div style="color:var(--tx2);margin-top:4px">' +
+      (left ? (start ? 'Starts ' : 'Stops ') + hhmm((new Date().getHours() * 60 + new Date().getMinutes() + left) % 1440) : '') + '</div></div>' +
+      (left ? '<div style="margin-top:12px">' + pill('delay', 0, 'Cancel', 'lit') + '</div>' : '<div style="margin-top:16px;color:var(--tx2)">' + (start ? 'Start the heater in…' : 'Stop the heater in…') + '</div>') + '</div>' +
+      '<div style="flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-content:center">' + labels(role).slice(1, 15).map((l, i) => pill('delay', i + 1, l.replace(' 30 min', ' 30').replace(/^(\d+) h (\d+)$/, '$1 h $2'), left && idx === i + 1 ? 'on' : '').replace('class="pill', 'style="height:58px" class="pill')).join('') + '</div></div>';
+  },
+  sched() {
+    const used = labels('tmrsel').map((l, i) => ({ i: i, m: l.match(/^\d+ · (?:(\d\d:\d\d)–(\d\d:\d\d)|(stop|start) (\d\d:\d\d)) (.+)$/) })).filter((x) => x.m);
+    const days = (t) => { const D = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], d = t === 'Every day' ? D : t === 'Mon–Fri' ? D.slice(0, 5) : t === 'Sat–Sun' ? D.slice(5) : t.split(', ');
+      return t === 'Once' ? '<span style="width:199px;text-align:center;color:var(--tx2)">Once</span>' : '<span class="dots">' + D.map((x) => '<span class="' + (d.indexOf(x) >= 0 ? 'd' : '') + '">' + x[0] + '</span>').join('') + '</span>'; };
+    const rows = used.map(({ i, m }) => { const a = toMin(m[1] || m[4]), b = m[2] ? toMin(m[2]) : a, seg = (x, y) => '<i style="left:' + x / 14.4 + '%;width:' + (y - x) / 14.4 + '%"></i>';
+      return '<button class="row" data-act="edit" data-v="' + i + '"><span class="tm">' + (m[1] ? m[1] + ' – ' + m[2] : '<small>' + (m[3] === 'stop' ? 'Stop' : 'Start') + '</small> ' + m[4]) + '</span><span class="day">' +
+        (b < a ? seg(a, 1440) + seg(0, b) : seg(a, b)) + '</span>' + days(m[5]) + ic('next') + '</button>'; });
+    const free = labels('tmrsel').findIndex((l, i) => !used.some((u) => u.i === i)), sync = val('clocksync') === 1;
+    return head('Schedule', '<span style="font-size:16px;color:var(--tx2)">Heater clock ' + (heaterClock() || '--:--') + '</span>' + pill('sync', sync ? 0 : 1, sync ? 'Synced with GX' : 'Sync with GX', sync ? 'lit' : '', 'sync')) +
+      '<div class="body"><div class="list">' + rows.join('') + (free >= 0 ? '<button class="row add" data-act="add" data-v="' + free + '">' + ic('plus') + 'Add timer</button>' : '') + '</div></div>';
+  },
+  edit() {
+    const e = ui.ed, dirty = isDirty();
+    if (!e.ready) { return head('Timer ' + (e.n + 1)) + '<div class="off">Reading the timer from the heater…</div>'; }
+    const t = (k, n) => '<div class="box time"><div class="lab" style="justify-content:center;margin:0">' + n + '</div>' + clockHtml(k, e[k]) + '</div>';
+    const days = ['Once', 'Every day', 'Mon–Fri', 'Sat–Sun'].map((l, i) => pill('days', i + 1, l, e.days === i + 1 ? 'on' : '')).join('') + (e.days === 5 ? pill('days', 5, labels('tmrdays')[5], 'on') : '') + pill('days', 0, 'Off', e.days === 0 ? 'on' : '');
+    const acts = [[0, 'Start and stop', 'both'], [2, 'Start only', 'start'], [1, 'Stop only', 'stop'], [3, 'Set temperature', 'temp']];
+    return head('Timer ' + (e.n + 1), '<span class="msg">' + esc(e.msg || '') + '</span>' + '<button class="pill ' + (dirty ? 'on' : '') + '" data-act="save"' + (dirty ? '' : ' disabled') + '>Save</button>') +
+      '<div class="body" style="flex-direction:column;gap:10px"><div class="seg">' + acts.map((a) => pill('action', a[0], a[1], e.action === a[0] ? 'lit' : '', a[2])).join('') + '</div>' +
+      '<div style="flex:1;display:flex;gap:14px"><div style="width:372px;display:flex;gap:10px">' + (e.action !== 1 ? t('start', 'Start') : '') + (e.action !== 2 ? t('stop', 'Stop') : '') + '</div>' +
+      '<div style="flex:1;display:flex;flex-direction:column;gap:10px"><div class="box" style="flex:1"><div class="lab">Days</div><div style="display:flex;flex-wrap:wrap;gap:8px">' + days + '</div></div>' +
+      '<div class="box"><div class="stepr"><span class="lab" style="margin:0">Temperature</span><button class="round" data-hold="temp" data-v="-1" aria-label="Lower">' + ic('minus') + '</button><span style="width:74px;text-align:center">' + (e.temp === 0 ? 'Usual' : esc(labels('tmrtemp')[e.temp])) + '</span><button class="round" data-hold="temp" data-v="1" aria-label="Higher">' + ic('plus') + '</button></div></div></div></div></div>';
+  },
+  frost() {
+    const isOn = val('frost') === 1, a = deg('froston'), mode = val('frostmode'), b = pend.froston && mode !== 2 ? Math.min(25, a + frostRise()) : deg('frosttarget'), x = (t) => t / 25 * 100, always = val('frostfrom') === 0, mx = deg('frostmax');
+    const way = (i, d, t) => '<button class="way ' + (mode === i ? 'on' : '') + '" data-act="way" data-v="' + i + '"><svg viewBox="0 0 110 44" preserveAspectRatio="none">' + d + '</svg>' + t + '</button>';
+    return head('Frost protection', pill('frost', isOn ? 0 : 1, isOn ? 'On' : 'Off', isOn ? 'on' : '', 'power')) +
+      '<div class="body" style="gap:14px"><div style="flex:1.25;display:flex;flex-direction:column;gap:10px"><div class="box" style="height:140px"><div class="lab" style="margin:0 0 2px">' + (isOn ? 'The heater starts itself when it gets too cold' : 'Off: the heater does not start itself') + '</div>' +
+      '<div class="rng" id="rng"><div class="bar"></div>' + (mode === 2 ? '' : '<div class="fill" style="left:' + x(a) + '%;width:' + (x(b) - x(a)) + '%"></div>') +
+      '<div class="h" data-h="a" style="left:' + x(a) + '%;--c:var(--brand)"><b>' + a + ' °C</b>start</div>' + (mode === 2 ? '' : '<div class="h" data-h="b" style="left:' + Math.max(x(b), x(a) + 17) + '%;--c:var(--hot)"><b>' + b + ' °C</b>target</div>') + '</div></div>' +
+      '<div style="flex:1;display:flex;gap:8px">' + way(0, '<path d="M4 38 46 8h14v30h46"/>', 'Warm to ' + (mode === 2 ? 'the target' : b + ' °C') + ', then stop') + way(1, '<path d="M4 38 46 10q8 10 15 0t15 0 15 0 15 0"/>', 'Hold ' + (mode === 2 ? 'the target' : b + ' °C')) + way(2, '<path d="M4 38 46 6h60"/>', 'Hold the usual ' + (fixed() ? 'power' : (+W.target.value) + ' °C')) + '</div></div>' +
+      '<div style="flex:1;display:flex;flex-direction:column;gap:10px"><div class="box" style="height:84px"><div class="lab">Max power<b>' + mx + ' %</b></div><div class="blocks" id="blk">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => '<i class="' + (mx >= i * 10 - 5 ? 'b' : '') + '"></i>').join('') + '</div></div>' +
+      '<div class="box"><div class="stepr"><span class="lab" style="margin:0">Soak time</span><button class="round" data-hold="soak" data-v="-1" aria-label="Less">' + ic('minus') + '</button><span style="width:72px;text-align:center;font-size:18px">' + esc(labels('frostsoak')[val('frostsoak')]) + '</span><button class="round" data-hold="soak" data-v="1" aria-label="More">' + ic('plus') + '</button></div></div>' +
+      '<div class="box" style="flex:1;padding-bottom:8px"><div class="lab" style="margin-bottom:6px">Allowed hours</div><div class="seg">' + pill('always', 1, 'Always', always ? 'lit' : '') + (always ? pill('always', 0, 'Set hours') : pill('pick', 'frostfrom', labels('frostfrom')[val('frostfrom')], 'lit') + pill('pick', 'frostuntil', labels('frostuntil')[val('frostuntil')], 'lit')) + '</div></div></div></div>';
+  }
+};
+const frostRise = () => parseInt(labels('frosttarget')[W.frosttarget.value], 10) - parseInt(labels('froston')[W.froston.value], 10);
+const clockHtml = (k, m) => { const c = (u, t) => '<div><button data-hold="' + k + '" data-v="' + u + '" aria-label="Later">' + ic('upc') + '</button>' + t + '<button data-hold="' + k + '" data-v="-' + u + '" aria-label="Earlier">' + ic('dnc') + '</button></div>'; const t = hhmm(m).split(':'); return '<div class="clock">' + c(60, t[0]) + '<span>:</span>' + c(15, t[1]) + '</div>'; };
+const stepTime = (m, d) => (Math.abs(d) === 60 ? (m + d + 1440) % 1440 : ((d > 0 ? Math.floor(m / 15) + 1 : Math.ceil(m / 15) - 1) * 15 + 1440) % 1440);
+
+// The timer page edits a copy; nothing goes to the heater before Save.
+const readTimer = () => ({ action: W.tmraction.value, start: toMin(text('tmrstart')), stop: toMin(text('tmrstop')), days: W.tmrdays.value, temp: W.tmrtemp.value });
+const isDirty = () => !!ui.ed && ui.ed.ready && JSON.stringify(Object.assign({}, ui.ed.was)) !== JSON.stringify(['action', 'start', 'stop', 'days', 'temp'].reduce((o, k) => { o[k] = ui.ed[k]; return o; }, {}));
+function openTimer(n, fresh) {
+  ui.ed = { n: n, fresh: fresh, ready: false }; ui.view = 'edit'; touch('tmrsel', n);
+  setTimeout(function wait() { if (!ui.ed || ui.ed.n !== n) { return; } if (W.tmrsel.value !== n || W.tmrstatus.value === 3) { setTimeout(wait, 150); return; }
+    const t = readTimer(); Object.assign(ui.ed, t, { was: t, ready: true });
+    if (fresh) { ui.ed.days = 2; if (t.start === t.stop) { ui.ed.start = 420; ui.ed.stop = 480; } } render(); }, 250);
+}
+function saveTimer(then) {
+  const e = ui.ed, w = { tmraction: e.action, tmrstart: e.start / 15, tmrstop: e.stop / 15, tmrdays: e.days, tmrtemp: e.temp };
+  Object.keys(w).forEach((r) => { if (Number.isInteger(w[r])) { touch(r, w[r]); } });
+  e.msg = ''; setTimeout(() => { touch('tmrsave', 1); setTimeout(() => setSwitch('tmrsave', 0), 200); }, 120);
+  setTimeout(function wait() { const s = W.tmrstatus.value; if (s === 3) { setTimeout(wait, 150); return; } if (ui.ed !== e) { return; }
+    if (s >= 4) { const t = readTimer(); e.msg = labels('tmrstatus')[s] + ', so the heater switched it off'; e.was = t; } else { ui.ed = null; ui.view = 'sched'; } render(); }, 700);
+}
+
+// ---------- drawing ----------
+function render() {
+  if (ui.busy) { return; }
+  const off = !online();
+  if (off) { ui.view = 'home'; ui.ed = ui.pick = null; ui.ask = false; }
+  $('home').hidden = off || ui.view !== 'home'; $('sub').hidden = !off && ui.view === 'home';
+  if (off) { put($('sub'), '<div class="off">' + ic('nolink') + '<b>Heater offline</b>Check its power and its Wi-Fi connection</div>'); }
+  else if (ui.view === 'home') { home(); } else { const l = $('sub').querySelector('.list'), y = l ? l.scrollTop : 0; put($('sub'), VIEWS[ui.view]()); const m = $('sub').querySelector('.list'); if (m) { m.scrollTop = y; } }
+  $('sub').style.pointerEvents = '';
+  $('pane').hidden = !ui.pane; $('nav').hidden = ui.pane;
+  if (ui.pane) { const q = situation(); put($('pane'), '<div class="card"><div class="t">' + ic('flame') + 'Afterburner</div><div class="s">' + esc(q.title) + '</div>' + (off ? '' : (q.p ? '<div style="color:var(--tx2)">' + esc(q.p) + '</div>' : '') +
+    '<div class="lab" style="justify-content:center;margin:0">' + (fixed() ? 'Heat power' : 'Target') + '</div><div class="stepr"' + (ui.ro ? ' style="justify-content:center"' : '') + '>' + (ui.ro ? '' : '<button class="round" data-hold="main" data-v="-1">' + ic('minus') + '</button>') + '<span>' + (fixed() ? Math.round(val('power')) + ' %' : (+val('target')).toFixed(1) + ' °C') + '</span>' + (ui.ro ? '' : '<button class="round" data-hold="main" data-v="1">' + ic('plus') + '</button>') + '</div>' +
+    (ui.ro ? '' : '<button class="pill ' + (on() ? 'stop' : '') + '" data-act="power" style="height:56px">' + ic(on() ? 'flame' : 'power') + (on() ? 'Stop' : 'Start') + '</button>')) + '</div>'); }
+  $('over').hidden = !ui.pick && !ui.ask;
+  if (ui.pick) { put($('over'), '<div class="over"><div class="dlg"><p>' + (ui.pick.role === 'frostfrom' ? 'Allowed from' : 'Allowed until') + '</p>' + clockHtml('pick', ui.pick.m) + '<div class="seg">' + pill('pickno', 0, 'Cancel') + pill('pickok', 0, 'OK', 'on') + '</div></div></div>'); }
+  if (ui.ask) { put($('over'), '<div class="over"><div class="dlg"><p>Save the changes to timer ' + (ui.ed.n + 1) + '?</p><div class="seg">' + pill('drop', 0, 'Discard') + pill('save', 0, 'Save', 'on') + '</div></div></div>'); }
+}
+const ACT = {
+  power() { touch('heater', on() ? 0 : 1); },
+  back() { if (ui.view === 'edit' && isDirty()) { ui.ask = true; } else { ui.view = ui.view === 'edit' ? 'sched' : 'home'; ui.ed = null; } },
+  drop() { ui.ask = false; ui.ed = null; ui.view = 'sched'; }, save() { ui.ask = false; saveTimer(); },
+  delay(v) { touch(delayRole(), +v); }, sync(v) { touch('clocksync', +v); }, edit(v) { openTimer(+v); }, add(v) { openTimer(+v, true); },
+  action(v) { ui.ed.action = +v; }, days(v) { ui.ed.days = +v; }, frost(v) { stage('frost', +v, 0); }, way(v) { stage('frostmode', +v, 0); },
+  always(v) { stage('frostfrom', +v ? 0 : 22 * 4 + 1, 0); }, pick(role) { ui.pick = { role: role, m: toMin(labels(role)[val(role)]) }; }, pickno() { ui.pick = null; },
+  pickok() { const p = ui.pick; ui.pick = null; stage(p.role, p.m / 15 + (p.role === 'frostfrom' ? 1 : 0), 0); }
+};
+const HOLD = {
+  main(d) { const r = range(); setTarget(val(fixed() ? 'power' : 'target') + d * r.step); },
+  start(d) { ui.ed.start = stepTime(ui.ed.start, d); }, stop(d) { ui.ed.stop = stepTime(ui.ed.stop, d); }, pick(d) { ui.pick.m = stepTime(ui.pick.m, d); },
+  temp(d) { const top = R.tmrtemp.labels.length - 2; ui.ed.temp = Math.max(0, Math.min(top, ui.ed.temp === 0 && d > 0 ? 11 : ui.ed.temp + d)); },
+  soak(d) { stage('frostsoak', Math.max(0, Math.min(R.frostsoak.labels.length - 1, val('frostsoak') + d))); }
+};
+$('dn').dataset.hold = $('up').dataset.hold = 'main'; $('dn').dataset.v = -1; $('up').dataset.v = 1; $('pwr').dataset.act = 'power';
+
+// ---------- touch ----------
+const scr = $('scr'); let drag = null, rep = null;
+const at = (el, e) => { const b = el.getBoundingClientRect(); return (e.clientX - b.left) / b.width; };
+function moveTo(e) {
+  ui.busy = false;
+  if (drag === 'dial') { const b = $('dial').getBoundingClientRect(), k = 340 / b.width; let a = Math.atan2((e.clientY - b.top) * k - 172, (e.clientX - b.left) * k - 170) * 180 / Math.PI; if (a < 90) { a += 360; }
+    const r = range(); setTarget(r.lo + Math.max(0, Math.min(1, (a - 135) / 270)) * (r.hi - r.lo)); }
+  if (drag === 'a') { stage('froston', Math.max(1, Math.min(15, Math.round(at($('rng'), e) * 25))) - 1); }
+  if (drag === 'b') { stage('frosttarget', Math.max(deg('froston') + 1, Math.min(25, Math.round(at($('rng'), e) * 25))) - 2); }
+  if (drag === 'blk') { stage('frostmax', Math.max(0, Math.min(9, Math.floor(at($('blk'), e) * 10)))); }
+}
+scr.addEventListener('pointerdown', (e) => {
+  if (ui.ro && !e.target.closest('[data-go],.back,#paneBtn')) { return; }
+  const h = e.target.closest('[data-hold]');
+  if (h && !h.disabled) { const f = () => { HOLD[h.dataset.hold](+h.dataset.v); render(); }; f(); clearTimeout(rep); let n = 450; rep = setTimeout(function go() { f(); n = 110; rep = setTimeout(go, n); }, n); return; }
+  const t = e.target.closest('.hit') ? 'dial' : e.target.closest('[data-h]') ? e.target.closest('[data-h]').dataset.h : e.target.closest('#blk') ? 'blk' : null;
+  if (t) { drag = t; scr.setPointerCapture(e.pointerId); moveTo(e); } else { ui.busy = !!e.target.closest('button'); }
+});
+scr.addEventListener('pointermove', (e) => { if (drag) { moveTo(e); } });
+const lift = () => { clearTimeout(rep); drag = null; setTimeout(() => { ui.busy = false; render(); }, 0); };
+window.addEventListener('pointerup', lift); window.addEventListener('pointercancel', lift); window.addEventListener('blur', lift);
+scr.addEventListener('click', (e) => {
+  ui.busy = false;
+  const g = e.target.closest('[data-go]'), a = e.target.closest('[data-act]');
+  if (g) { ui.view = g.dataset.go; } else if (a && !a.disabled && (!ui.ro || a.dataset.act === 'back')) { ACT[a.dataset.act](a.dataset.v); } else { const h = e.target.closest('[data-hold]'); if (h && e.detail === 0 && !ui.ro) { HOLD[h.dataset.hold](+h.dataset.v); } }
+  render();
+});
+$('dial').addEventListener('keydown', (e) => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d && !ui.ro) { e.preventDefault(); HOLD.main(d); } });
+
+// ---------- around the screen ----------
+$('paneBtn').innerHTML = ic('pane'); $('wifi').innerHTML = ic('wifi'); $('dn').innerHTML = ic('minus'); $('up').innerHTML = ic('plus');
+$('nav').innerHTML = [['brief', 'Brief'], ['over', 'Overview'], ['flame', 'Heater'], ['bell', 'Notifications'], ['gear', 'Settings']].map((n, i) => '<div class="' + (i === 2 ? 'on' : '') + '">' + ic(n[0]) + n[1] + '</div>').join('');
+$('paneBtn').onclick = () => { ui.pane = !ui.pane; };
+document.querySelectorAll('[data-sim]').forEach((b) => { b.onclick = () => runSim({ sim: b.dataset.sim }); });
+document.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => runSim({ topic: 'AfterburnerSIM/JSONin', payload: JSON.stringify({ Thermostat: +b.dataset.mode }) }); });
+$('optLight').onchange = (e) => scr.classList.toggle('light', e.target.checked);
+$('optRo').onchange = (e) => { ui.ro = e.target.checked; render(); };
+const fit = () => { const s = Math.min(1, ($('fit').clientWidth - 20) / 800); scr.style.transform = 'scale(' + s + ')'; $('fit').style.height = (480 * s + 20) + 'px'; };
+const tick = () => { $('clock').textContent = new Date().toTimeString().slice(0, 5); };
+window.addEventListener('resize', fit); fit(); tick(); setInterval(tick, 5000);
+
+runHeater({ topic: '_tick' });
+flowCtx.get('ab').startAt -= 200000;                     // the mockup skips the start-up guard
+runHeater({ topic: '_tick' });
+Object.values(R).forEach((r) => { if (r.node === 'switch' && r.logic !== 'options') { runUi({ topic: 'ab-' + r.role + '/' + outTopic[r.type], payload: W[r.role].value }); } });
+runSim({ sim: 'online' });
+setInterval(() => runSim({ sim: 'tick' }), 2000);
+setInterval(() => { runHeater({ topic: '_tick' }); runOpt({ topic: '_tick' }); }, 15000);
+runOpt({ topic: '_tick' }); render();
+window.__t = { W: W, ui: ui, flow: flowCtx, sim: simCtx };
+}
+</script>
+</body>
+</html>

@@ -387,6 +387,24 @@ if (OPT) {
     check('schedule: closing the card drops an unsaved change', W.tmrstart.value === 0 && ind.tmrstatus === 2);
     user(W.tmrsel, 0); advance(2000);
 
+    // Exact values for the heater tab, in the Name field of the Options switch (info() in options.js).
+    const info = () => JSON.parse(W.options.settings.Name);
+    check('info: timer 1 is being edited and saved; timers 1-3 and the next start as exact values',
+        info().sel === 0 && info().st === 0 && JSON.stringify(info().d) === '[0,420,510,3,0,[0,1,2,3,4]]' && info().t.length === 14
+        && JSON.stringify(info().t.slice(0, 3)) === '[[0,420,510,3,0,[0,1,2,3,4]],[0,1020,1320,4,21,[5,6]],[0,0,0,0,0,[]]]'
+        && info().next === 'Tue 07:00' && /^\d\d:\d\d$/.test(info().clock) && info().left === 0 && info().kind === '' && info().frost === 1);
+    // Quick + and -: going back to a value set a moment ago is a touch, not an echo.
+    [29, 30, 29].forEach((v) => { user(W.tmrstart, v); advance(400); });
+    check('quick steps: + + - on a timer ends on the last value, in the switch and in the flow', W.tmrstart.value === 29 && info().d[1] === 435 && ind.tmrstatus === 1);
+    user(W.tmrstart, 28); advance(400);
+    check('quick steps: back on the saved time: Saved again', info().d[1] === 420 && ind.tmrstatus === 0);
+    b = sent.length;
+    [4, 5, 4].forEach((v) => { user(W.frostsoak, v); advance(400); });
+    advance(3000);
+    check('quick steps: + + - on a frost setting: the heater ends on the last value (20 min)',
+        W.frostsoak.value === 4 && /"FrostSoak":1200000/.test(sent[sent.length - 2].payload) && sent.slice(b).filter((m) => /FrostSoak/.test(m.payload)).length === 3);
+    user(W.frostsoak, 3); advance(4000);
+
     // Everything closes 5 min after the last touch.
     advance(330000);                                                // closed at the first 15 s tick after 5 min
     check('options: everything closes 5 min after the last touch', W.options.value === 0 && W.schedopen.value === 0 && allClosed());
@@ -397,6 +415,7 @@ if (OPT) {
         visible('delaystart') && !visible('delaystop') && W.delaystart.value === 0 && !visible('delayleft'));
     b = sent.length;
     user(W.delaystart, 1); advance(4000);
+    check('info: the running delay in minutes', info().kind === 'Awake' && [14, 15].indexOf(info().left) >= 0);
     check('delay: Start in 15 min sends Awake 15 (minutes), nothing else', sent.length === b + 1 && sent[b].payload === '{"Awake":15}');
     check('delay: Time Left shown as text, the names carry it',
         visible('delayleft') && /^1[45] min$/.test(indLabels.delayleft[0]) && /Options · start in 1[45] min$/.test(W.options.settings.CustomName)
@@ -436,6 +455,7 @@ check('offline: controls hidden', W.heater.settings.ShowUIControl === 0 && W.tar
 check('offline: value rows blanked (' + VALUE_ROLES.length + ' rows)', VALUE_ROLES.every((r) => ind[r] === null));
 check('offline: every value row hidden (only Heater Activity left)', VALUE_ROLES.every((r) => !shown(r)));
 if (OPT) { check('offline: the Options row is hidden and every options card closed', !visible('options') && allClosed()); }
+if (OPT) { check('offline: the exact values for the heater tab are gone too', W.options.settings.Name === ''); }
 user(W.heater, 1); if (HAS_FROST) { user(W.frost, 1); }
 if (OPT) { user(W.options, 1); user(W.delaystart, 3); user(W.froston, 9); user(W.tmrsave, 1); user(W.tmrsave, 0); }
 advance(8000);

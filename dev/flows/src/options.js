@@ -16,7 +16,7 @@ const P = 'SwitchableOutput/output_1/';
 const GI = 'GenericInput/0/';
 const GUARD = 30000;               // same start-up guard as "screen -> heater"
 const AUTO_CLOSE = 300000;         // everything closes 5 min after the last touch
-const ECHO_MS = 5000;              // a switch reporting a value the flow wrote this recently is an echo, not a touch
+const ECHO_MS = 5000;              // a switch reports a value the flow wrote back within this time, once
 const DAY = 86400000;
 const T = CONF.text || {};
 const now = Date.now();
@@ -53,11 +53,14 @@ function write(role, key, value) {
     if (key === 'v') {
         // Remember what was written for a few seconds: the switch reports each value back, and the report of a
         // value already replaced (e.g. a heater setting that arrives in two messages) must not count as a touch.
+        // Each report uses up its entry, and a touch clears them (touch()), so going back to a value set a moment
+        // ago (quick + and - on the heater tab) counts as a touch.
         w.hist = (w.hist || []).filter((x) => now - x.at < ECHO_MS).concat([{ v: k, at: now }]);
         put(role, sw ? value : { Value: value });
         return;
     }
     if (key === 'show') { o[sw ? P + 'Settings/ShowUIControl' : GI + 'Settings/ShowUIInput'] = value ? 2 : 0; }
+    if (key === 'info') { o[P + 'Name'] = value; }                               // see info()
     if (key === 'name') { o[(sw ? P : GI) + 'Settings/CustomName'] = value; }
     if (key === 'labels') { o[(sw ? P : GI) + 'Settings/Labels'] = value; }
     put(role, o);
@@ -199,6 +202,23 @@ function nextStart() {
     const m = best % 10080;
     return (T.days || WEB_DAYS)[Math.floor(m / 1440)] + ' ' + hhmm(m % 1440);
 }
+// Everything these cards know, as exact values in one text (JSON), for the heater tab (dev/plugin). It is written
+// into the Name field of the Options switch, which no screen shows because the switch has a custom name.
+//   sel, st: the timer being edited (0 = first) and its status (the index in tmrstatus)
+//   d, t:    the edited timer, and the heater's 14 timers (null = not read yet), each as
+//            [action, start, stop, days (index in tmrdays), temperature, days of the week (0 = Monday)]
+//   next:    the next start, "Mon 07:00"; clock: the heater's clock; left, kind: the running delay in minutes
+//   frost:   1 once the heater has reported its frost settings
+function info() {
+    const code = (d) => [d.action, d.start, d.stop, daysIdx(d), d.temp, d.next ? [] : d.set];
+    const t = [];
+    for (let i = 0; i < 14; i++) { t.push(known(O.tm[i]) ? code(draftOf(O.tm[i])) : null); }
+    const left = Math.ceil(delayLeft() / 60), hn = new Date(heaterNow());
+    return JSON.stringify({ sel: O.sel, st: statusIdx(), d: O.draft ? code(O.draft) : null, t: t, next: nextStart(),
+        clock: O.dtOff === null ? '' : hhmm(hn.getHours() * 60 + hn.getMinutes()),
+        left: left, kind: left ? O.dl.kind : '', frost: ['FrostOn', 'FrostRise', 'FrostMaxHz', 'FrostSoak', 'FrostStart', 'FrostStop']
+            .every((k) => O.h[k] !== undefined) ? 1 : 0 });
+}
 function cardOpen(opener) {
     if (!online() || !O.open[opener]) { return false; }
     const p = CONF.parent[opener];
@@ -231,6 +251,7 @@ function render() {
         write(role, 'show', c ? cardOpen(c.opener) && rowRule(role) : on);
         if (isOpener(role)) { write(role, 'v', O.open[role] ? 1 : 0); }
     });
+    write('options', 'info', on ? info() : '');
     if (!on) { return; }
     const h = O.h;
     // Frost Mode card
@@ -424,7 +445,10 @@ function touch(role, v) {
     }
     const w = O.w[role] || {};
     const k = JSON.stringify(v);
-    if (w.v === k || (w.hist || []).some((x) => x.v === k && now - x.at < ECHO_MS)) { return 'echo'; }   // the switch repeats the flow
+    w.last = k;
+    const seen = (w.hist || []).findIndex((x) => x.v === k && now - x.at < ECHO_MS);
+    if (seen >= 0) { w.hist.splice(0, seen + 1); }
+    if (w.v === k || seen >= 0) { return 'echo'; }                                // the switch repeats the flow
     if (row.type === 0 && v !== 1) { return 'released'; }                         // momentary: act on the press only
     if (guarded()) { snap(role); return 'startup guard'; }
     if (!online()) { snap(role); return 'heater offline'; }
@@ -436,7 +460,10 @@ function touch(role, v) {
     else if (role === 'tmrsave') { ok = save(); }
     else if (/^tmr/.test(role)) { ok = editDraft(role, v); }
     else if (/^delay(start|stop)$/.test(role)) { ok = delayPick(role, v); }
-    if (!ok && row.type !== 0) { snap(role); }
+    if (row.type !== 0) {
+        if (!ok) { snap(role); }
+        else { w.v = k; w.hist = []; O.w[role] = w; }                            // the switch shows it already
+    }
     return ok ? 'ok' : 'not taken';
 }
 
@@ -447,6 +474,8 @@ if (sw) {
     note = sw[1] + ': ' + touch(sw[1], Number(msg.payload));
 } else if (msg.topic === '_tick') {
     O.ticks += 1;
+    // A switch left on another value than the flow's (a touch taken for an echo): write the flow's value again.
+    Object.keys(O.w).forEach((r) => { const w = O.w[r]; if (w.last !== undefined && w.v !== undefined && w.last !== w.v) { snap(r); delete w.last; } });
     if (O.ticks % 4 === 0) { O.w = {}; }           // once a minute write everything again (a restarted node comes back as built)
     if (O.open.options && now - O.lastTouch > AUTO_CLOSE) { closeAll(); note = 'closed after 5 min without a touch'; }
     if (O.clock && now - O.clockAt > DAY) { O.clockDue = true; }

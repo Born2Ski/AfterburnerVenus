@@ -17,6 +17,8 @@ Nothing in `dev/` is used on the GX.
 | `flows/test/` | Tests (see below); `fixtures/` holds a made-up user flow for the installer test |
 | `design/mockup.template.html` → `design/switch-pane-mockup.html` | A clickable Switch pane in the browser, running the real flow code against the simulator |
 | `build.sh` | Build, run all tests, write the package flows |
+| `plugin/` | The Heater tab for the Venus OS v3.90 New UI (a gui-v2 plugin, test build): see `plugin/README.md` |
+| `design/plugin-mockup.template.html` → `design/plugin-mockup.html` | The Heater tab in the browser, running the real flow code (`design/build_plugin_mockup.py`, after `build.sh`) |
 
 The build also writes `flows/afterburner.json` (with a simulator tab, for a test GX without a heater)
 and `flows/afterburner-pi5*.json` (the real-heater flows) inside `dev/`; they are not kept in git.
