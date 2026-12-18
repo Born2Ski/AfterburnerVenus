@@ -262,6 +262,9 @@ if (msg.topic === '_tick') {
     if (S.online) {
         if (S.probeAt && now - S.probeAt > 10000) { goOffline(); }
         else if (!S.probeAt && now - S.lastSeen > 60000) { S.probeAt = now; refresh(); }
+        // Once a minute, read all the heater's values: it reports a value only when it changes, so a lost
+        // message would leave the screen on an old setpoint for as long as the heater runs.
+        else if (!S.probeAt && S.ticks % 4 === 0) { refresh(); }
     }
     if (S.online) { followHeater(); } else { showControls(); }
 } else if (msg.topic === '_resync') {

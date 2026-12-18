@@ -1,6 +1,6 @@
 {
     "name": "Afterburner",
-    "version": "1.7~3",
+    "version": "1.7~4",
     "minRequiredVersion": "v1.4.6",
     "maxRequiredVersion": "",
     "requiredGuiPluginsVersion": "1.0",

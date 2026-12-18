@@ -155,6 +155,9 @@ const UI_BUILT = JSON.parse(byName('heater → screen').func.match(/const UI = (
 const HIDDEN_ROWS = UI_BUILT.hiddenRows || [];             // rows on a hidden card: never shown
 function check(name, cond) { print((cond ? 'PASS  ' : 'FAIL  ') + name); if (!cond) { fails += 1; } }
 const cmds = (re) => sent.filter((m) => re.test(m.topic + ' ' + m.payload));
+// What was sent since message n, without the reads (Refresh, once a minute; TQuery) and the clock.
+const commandsSince = (n) => sent.slice(n).filter((m) => !/cmd\/Refresh$/.test(m.topic) && !/^\{"(TQuery|DateTime)"/.test(m.payload))
+    .map((m) => m.topic.replace('AfterburnerSIM/', '') + ' ' + m.payload).join(', ');
 const user = (sw, v) => { sw.set(v); drain(); };
 // Options cards (plan §4.3)
 const OPT = !!OPT_NODE;
@@ -248,18 +251,17 @@ if (ROLE_OF.indexOf('glowp') >= 0) {          // worked out by the flow, not sen
 let before = sent.length;
 runSim({ topic: 'AfterburnerSIM/cmd/TempDesired', payload: '25' }); drain(); advance(8000);
 check('external change: Target follows (25)', W.target.value === 25);
-check('external change: flow sent nothing back', sent.length === before);
+check('external change: flow sent nothing back', commandsSince(before) === '');
 runSim({ topic: 'AfterburnerSIM/cmd/TempDesired', payload: '30' }); drain(); advance(8000);
 check('heater set to 30 elsewhere: slider shows 30, range stretched to 30', W.target.value === 30 && W.target.settings.DimmingMax === 30);
-check('heater set to 30: flow does NOT pull the heater down to 25', sent.length === before);
+check('heater set to 30: flow does NOT pull the heater down to 25', commandsSince(before) === '');
 runSim({ topic: 'AfterburnerSIM/cmd/TempDesired', payload: '25' }); drain(); advance(8000);
 check('heater back to 25: range shrinks back to 25', W.target.settings.DimmingMax === 25);
 
 // 4. Drag the slider: three quick values.
 before = sent.length;
 user(W.target, 21); user(W.target, 22); user(W.target, 23); advance(8000);
-check('slider: one TempDesired command, the last value', cmds(/cmd\/TempDesired/).length === 1 && cmds(/cmd\/TempDesired 23/).length === 1);
-check('slider: no stray commands', sent.length === before + 1);
+check('slider: one TempDesired command, the last value', commandsSince(before) === 'cmd/TempDesired 23');
 before = sent.length;
 user(W.target, 22); user(W.target, 23); advance(8000);
 check('slider dragged away and back within 700 ms: nothing sent', sent.length === before && W.target.value === 23);
@@ -347,7 +349,7 @@ if (OPT) {
     check('frost: the target moves with the start (6 + 4 = 10 °C)', W.froston.value === 5 && W.frosttarget.value === 8);
     b = sent.length;
     user(W.frosttarget, 2); advance(4000);                          // 4 °C: not above the start
-    check('frost: a target not above the start is not sent and snaps back', sent.length === b && W.frosttarget.value === 8);
+    check('frost: a target not above the start is not sent and snaps back', commandsSince(b) === '' && W.frosttarget.value === 8);
     user(W.frostfrom, 81); advance(4000);                           // 20:00
     check('frost: Allowed From 20:00 sends FrostStart/FrostStop (until 12 h later), Allowed Until appears at 08:00',
         cmds(/"FrostStart":"20:00","FrostStop":"08:00"/).length === 1 && visible('frostuntil') && W.frostuntil.value === 32);
@@ -534,6 +536,30 @@ check('missed write: Heat Target shows 18 within a minute once it takes writes a
     && sent.slice(before).every((m) => /cmd\/Refresh$/.test(m.topic) || /^\{"(TQuery|DateTime)"/.test(m.payload)));
 user(W.target, 21); advance(8000);
 check('after the restart a touch still works: Heat Target 21 sent', cmds(/cmd\/TempDesired 21/).length === 1 && W.target.value === 21);
+
+// 9d. The heater reports a value only when it changes, so a lost message would leave the screen wrong for good
+//     while the heater runs (its other values keep changing, so it is never silent). The flow reads all its values
+//     once a minute.
+const simHas = (name) => cSim.get('s').v[name];      // what the pretend heater really has
+const lostChange = (name, v) => { drain(); runSim({ topic: 'AfterburnerSIM/cmd/' + name, payload: String(v) }); queue.length = 0; };
+user(W.heater, 1); advance(60000);
+lostChange('TempDesired', 15); before = sent.length;
+check('lost report: the heater is running', simHas('Run') === 1 && ind.status === 5);
+check('lost report: Heat Target still shows 21 while the heater has 15', W.target.value === 21 && simHas('TempDesired') === 15);
+advance(76000);
+check('lost report: the setpoint is read from the heater within about a minute (15), nothing set', W.target.value === 15 && commandsSince(before) === '');
+before = sent.length; advance(600000);
+const reads = sent.slice(before).filter((m) => /cmd\/Refresh$/.test(m.topic)).length;
+check('regular read: once a minute (10 in 10 min)', reads === 10);
+user(W.heater, 0); advance(300000);
+
+// 9e. Start never sets the setpoint: the heater keeps its own, and the screen follows it.
+lostChange('TempDesired', 12); before = sent.length;
+user(W.heater, 1); advance(8000);
+check('start: only Run 1 is sent, the heater keeps its own setpoint (12)', commandsSince(before) === 'cmd/Run 1' && simHas('TempDesired') === 12);
+advance(70000);
+check('start: the screen shows the heater setpoint (12) within about a minute', W.target.value === 12);
+user(W.heater, 0); advance(8000);
 
 // 10. Nothing was ever published retained or above QoS 0.
 check('all commands QoS 0 and not retained', sent.every((m) => m.qos === 0 && m.retain === false));
