@@ -114,7 +114,7 @@ def check_stubs(api_path):
 
 
 class Rig:
-    def __init__(self, start=True, lang="en", **env):
+    def __init__(self, start=True, lang="en", settings=False, **env):
         self.app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
         qInstallMessageHandler(on_message)
         with open(os.path.join(DEV, "plugin", "Afterburner.json"), encoding="utf-8") as f:
@@ -130,7 +130,9 @@ class Rig:
             self.translators.append(t)
         if os.environ.get("GUI_FONT"):                   # gui-v2's fonts/Roboto-Regular.ttf: to see if the texts fit
             self.app.setFont(QFont(QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(os.environ["GUI_FONT"]))[0]))
-        nav, card = self.plugin["integrations"]
+        # GuiPluginLoader's integration types: 1 settings page, 3 navigation page, 5 card
+        by_type = {i["type"]: i for i in self.plugin["integrations"]}
+        nav, card = by_type[1 if settings else 3], by_type[5]
         self.bus = Bus()
         self.view = QQuickView()
         self.view.setFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnBottomHint)

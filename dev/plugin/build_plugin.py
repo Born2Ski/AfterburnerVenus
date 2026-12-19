@@ -42,15 +42,19 @@ def qt_tools(given, target):
     return target
 
 
-def sources(target):
-    """Copies the plugin to target, with the flow's row list filled in."""
+def sources(target, version):
+    """Copies the plugin to target, with the flow's row list and the version filled in."""
     shutil.copytree(os.path.join(HERE, NAME), target, ignore=shutil.ignore_patterns(".*"))
-    path = os.path.join(target, "HeaterData.qml")
+    fill(os.path.join(target, "HeaterData.qml"), "readonly property var rowIds: ", "[%s]" % ", ".join('"%s"' % r for r in rows()), " // @rows")
+    fill(os.path.join(target, "SettingsPage.qml"), "readonly property string version: ", '"v%s"' % version, " // @version")
+
+
+def fill(path, start, value, mark):
+    """Puts value between start and mark, on the one line that has both."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
-    line = "readonly property var rowIds: [%s] // @rows" % ", ".join('"%s"' % r for r in rows())
-    text, n = re.subn(r"readonly property var rowIds: \[.*\] // @rows", line, text)
-    assert n == 1, "the @rows line is missing in HeaterData.qml"
+    text, n = re.subn(re.escape(start) + ".*" + re.escape(mark), lambda m: start + value + mark, text)
+    assert n == 1, "the%s line is missing in %s" % (mark[3:], os.path.basename(path))
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
 
@@ -86,12 +90,12 @@ if __name__ == "__main__":
         version = f.readline().strip().lstrip("v")
     with tempfile.TemporaryDirectory(dir=HERE, prefix=".build-") as tmp:
         work = os.path.join(tmp, NAME)
-        sources(work)
+        sources(work, version)
         check_words(work)
         env = dict(os.environ, SOURCE_DATE_EPOCH=str(file_time(work)),
                    PATH=qt_tools(sys.argv[2], os.path.join(tmp, "bin")) + os.pathsep + os.environ["PATH"])
         subprocess.run([sys.executable, compiler, "--version", version, "--min-required-version", MIN_GUI,
                         "--navigation", "HeaterPage.qml", "flame.svg", "afterburner_heater", "BeforeNotifications",
-                        "--card", "HeaterCard.qml", "2"], cwd=work, env=env, check=True)
+                        "--card", "HeaterCard.qml", "2", "--settings", "SettingsPage.qml"], cwd=work, env=env, check=True)
         shutil.copy(os.path.join(work, NAME + ".json"), os.path.join(HERE, NAME + ".json"))
     print("built", os.path.join(HERE, NAME + ".json"))

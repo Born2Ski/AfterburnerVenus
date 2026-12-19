@@ -6,3 +6,6 @@ PluginLabel 1.0 PluginLabel.qml
 PluginDataItem 1.0 PluginDataItem.qml
 PluginDeviceModel 1.0 PluginDeviceModel.qml
 singleton PluginPalette 1.0 PluginPalette.qml
+PluginListItem 1.0 PluginListItem.qml
+PluginListText 1.0 PluginListText.qml
+PluginItemListView 1.0 PluginItemListView.qml

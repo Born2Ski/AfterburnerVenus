@@ -387,5 +387,9 @@
         <source>Discard</source>
         <translation>Discard</translation>
     </message>
+    <message id="afterburner_version">
+        <source>Version</source>
+        <translation>Version</translation>
+    </message>
 </context>
 </TS>

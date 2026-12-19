@@ -387,5 +387,9 @@
         <source>Discard</source>
         <translation>Niet opslaan</translation>
     </message>
+    <message id="afterburner_version">
+        <source>Version</source>
+        <translation>Versie</translation>
+    </message>
 </context>
 </TS>

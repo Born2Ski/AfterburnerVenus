@@ -196,4 +196,6 @@ QtObject {
 	readonly property string saveChanges_: qsTrId("afterburner_save_changes")
 	//% "Discard"
 	readonly property string discard_: qsTrId("afterburner_discard")
+	//% "Version"
+	readonly property string version_: qsTrId("afterburner_version")
 }

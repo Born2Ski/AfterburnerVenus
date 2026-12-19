@@ -303,7 +303,18 @@ wrong = sorted(t for t in seen if any(re.fullmatch(e, t) for e in left))
 check("Dutch: no English word of the tab left" + (": " + ", ".join(wrong) if wrong else ""), not wrong)
 r.close()
 
-check("the name in the navigation bar is translated", r.plugin["integrations"][0]["title"] == "afterburner_heater" and dutch["afterburner_heater"] == "Kachel")
+with open(os.path.join(rig.DEV, "..", "version"), encoding="utf-8") as f:
+    VERSION = f.readline().strip()
+rigs = [r]                                                          # they stay, as above
+for lang, word in (("en", "Version"), ("nl", "Versie")):
+    r = rig.Rig(start=False, lang=lang, settings=True)
+    rigs.append(r)
+    check("settings page (%s): %s %s" % (lang, word, VERSION),
+          r.until(lambda: r.has("^%s$" % word) and r.has("^%s$" % re.escape(VERSION)), 3000))
+    shot("16-settings-" + lang)
+    r.close()
+
+check("the name in the navigation bar is translated", [i for i in r.plugin["integrations"] if i["type"] == 3][0]["title"] == "afterburner_heater" and dutch["afterburner_heater"] == "Kachel")
 check("no QML warnings or errors", not rig.problems)
 failed = [n for n, ok in results if not ok]
 print("\n%d checks, %s" % (len(results), "%d FAILED" % len(failed) if failed else "ALL PASSED"))

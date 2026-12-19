@@ -25,6 +25,7 @@ So the tab needs **this flow**: with an older one it says "Afterburner flow too 
 | `Afterburner/Arc.qml`, `Icon.qml`, `icon_*.svg` | Rings made of plain boxes, and icons as images. No `QtQuick.Shapes`: on the touchscreen of a Pi 3B+ (VideoCore IV) everything drawn with its curve renderer stayed empty in v1.7~1 |
 | `Afterburner/DelayView.qml`, `ScheduleView.qml`, `TimerView.qml`, `FrostView.qml` | The pages behind the tiles |
 | `Afterburner/HeaterCard.qml` | The Switches pane card |
+| `Afterburner/SettingsPage.qml` | Settings → Integrations → UI plugins → Afterburner: the version the GUI is running (`build_plugin.py` fills it in from `../../version`) |
 | `Afterburner/HeaterData.qml`, `HeaterRow.qml` | Finds the flow's switches; reads and writes them |
 | `build_plugin.py` | Builds `Afterburner.json` with Victron's plugin compiler |
 | `install-on-gx.sh` | Puts the tab on a GX over SSH, or takes it off, without installing the package |
